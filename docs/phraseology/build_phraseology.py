@@ -701,7 +701,7 @@ def build():
                 ("Pilot", "302, green deck."),
                 ("Paddles", "302, Paddles, roger green deck, contact Deckboss, one two eight point six.")])
     d.callout("In the groove (no readback)", [
-        "Calls start about 0.8 nm (1.3 nm after your ball call): a little high, you're high, you're low - power, "
+        "Calls start about 0.8 nm (1.3 nm after your ball call): a little high, you're high, a little low, you're low - power, "
         "POWER, right for lineup, come left, you're fast / slow (Hornet AoA). After your ball call, a call every second "
         "while you are off.",
         "At 1 nm: \"Hornet in the groove, three-quarters of a mile, call the ball\" (wait for it: a ball call before it means no prompt). Paddles stays quiet until your ball call (8 s at most; power still comes). Wave off, wave off, wave off: mandatory - power, climb straight ahead.",

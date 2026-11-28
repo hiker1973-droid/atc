@@ -18,7 +18,7 @@ Paddles only, Day + Night (Abe) first.
   the stern, angled deck -9.14 deg, deck 20.1 m), 3.5 deg glideslope to the 3 wire
   flown by the hook (2.5 m below the jet's reference point).
 - Calls: roger ball / Clara (on the pilot's ball call), call the ball (none by
-  ~0.6 nm), high / a little high, low / power, right for lineup / come left,
+  ~0.6 nm), high / a little high, a little low, low / power, right for lineup / come left,
   fast / slow (Hornet only, AoA estimate +/-2 deg), wave off (low or badly lined
   up in close), bolter. Max one call per 2 s, same call not within 4.5 s; stale
   calls dropped.

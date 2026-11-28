@@ -645,6 +645,7 @@ def c10_paddles():
     c.kv([
         ("a little high  /  high", "A little high.  /  You're high."),
         ("still high after 3 s", "You're high, bring it down."),
+        ("a little low", "A little low."),
         ("low, far out  /  in close", "You're low, power.  /  Power!"),
         ("still low  /  low and sinking", "POWER!  /  Power, power, POWER!"),
         ("over-correcting after power", "Easy with it."),

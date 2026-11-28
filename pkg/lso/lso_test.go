@@ -449,3 +449,23 @@ func TestPowerEscalates(t *testing.T) {
 		t.Errorf("calls = %v, want power then POWER", calls)
 	}
 }
+
+// A little low all the way (Raider 302, Day 2026-11-28 13:47: 0.4-0.5 deg low,
+// graded (LO), never called): "a little low", and no power call.
+func TestLittleLowIsCalled(t *testing.T) {
+	calls, _ := flight{gsErr: func(float64) float64 { return -0.45 }, luErr: zero, finish: "trap", ball: true}.run(t)
+	if !has(calls, CallLittleLow) {
+		t.Errorf("calls = %v, want %q", calls, CallLittleLow)
+	}
+	if has(calls, CallPower) || has(calls, CallLowPower) {
+		t.Errorf("calls = %v, want no power call for 0.45 deg low", calls)
+	}
+}
+
+// A little high: 0.65 deg is graded (H), so it is called.
+func TestLittleHighFromPointSix(t *testing.T) {
+	calls, _ := flight{gsErr: func(float64) float64 { return 0.65 }, luErr: zero, finish: "trap", ball: true}.run(t)
+	if !has(calls, CallLittleHigh) {
+		t.Errorf("calls = %v, want %q", calls, CallLittleHigh)
+	}
+}

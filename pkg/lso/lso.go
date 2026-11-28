@@ -157,6 +157,7 @@ const (
 	CallHigh         Call = "You're high."
 	CallHighBring    Call = "You're high, bring it down." // high for more than 3 s
 	CallLittleHigh   Call = "A little high."
+	CallLittleLow    Call = "A little low."        // 0.35-0.6 deg low: graded (LO), too small for power
 	CallLowPower     Call = "You're low, power."   // far out
 	CallPower        Call = "Power!"               // in close; stern (operator 2026-10-17, take B)
 	CallPowerUrgent  Call = "POWER!"               // still low 2 s after a power call
@@ -191,7 +192,7 @@ const foulDeckTail = ", foul deck, wave off, wave off, proceed to bolter pattern
 // AllCalls lists every fixed line, so the role can render them at start-up
 // and speak them without waiting for TTS.
 var AllCalls = []Call{CallRogerBall, CallClara, CallCallTheBall, CallHigh, CallHighBring, CallLittleHigh,
-	CallLowPower, CallPower, CallPowerUrgent, CallPowerSink, CallEasy, CallRight, CallLeft, CallLinedUpLeft,
+	CallLittleLow, CallLowPower, CallPower, CallPowerUrgent, CallPowerSink, CallEasy, CallRight, CallLeft, CallLinedUpLeft,
 	CallLinedUpRight, CallFast, CallSlow, CallWaveOff, CallBolter}
 
 // IsWaveOff reports a wave-off call (either form).
@@ -218,10 +219,10 @@ const (
 	// call lands ~0.8 nm. Roger ball, then the calls guide him in.
 	callTheBallM = 1852.0
 	ballWaitFor  = 8 * time.Second // corrections held this long after the prompt for his ball call
-	foulDeckM       = 463.0           // 1/4 nm: a foul deck here is a wave-off (operator 2026-10-18)
-	redDeckFor      = 3 * time.Minute // a "red deck" with no "green deck" lapses after this
-	gapMin          = 2 * time.Second
-	sameCallGap     = 8 * time.Second // "a little high" every 4.5 s was nagging
+	foulDeckM    = 463.0           // 1/4 nm: a foul deck here is a wave-off (operator 2026-10-18)
+	redDeckFor   = 3 * time.Minute // a "red deck" with no "green deck" lapses after this
+	gapMin       = 2 * time.Second
+	sameCallGap  = 8 * time.Second // "a little high" every 4.5 s was nagging
 	// ballCallGap: once he has called the ball, a call every second while he
 	// is off (operator 2026-10-18: "update my track after call the ball once
 	// a second until landing"; three "right for lineup" 8 s apart were slow).
@@ -761,8 +762,14 @@ func (t *Tracker) decide(p *Pass, s passSample) Call {
 			return t.say(p, CallHighBring, s.at)
 		}
 		return t.say(p, CallHigh, s.at)
-	case gs > 0.7:
+	// The small calls match the grade: (H) is over 0.6 deg high, (LO) over
+	// 0.3 low. Raider 302 (Jedi, Day 2026-11-28 13:47) flew 0.4-0.5 low from
+	// the ball to the ramp, was graded (LO)IM (LO)IC LOAR for a 1 wire, and
+	// heard nothing: the low call started at 0.6.
+	case gs > 0.6:
 		return t.say(p, CallLittleHigh, s.at)
+	case gs < -0.35:
+		return t.say(p, CallLittleLow, s.at)
 	}
 	if s.hasAoA && strings.Contains(strings.ToLower(p.Model), "fa-18") && g.astern < 1300 {
 		switch {

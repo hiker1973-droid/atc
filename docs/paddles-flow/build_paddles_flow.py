@@ -95,7 +95,8 @@ S.append(section("3. The ball call (about 3/4 nm, on the glideslope)",
 
 S.append(section("4. In the groove: Paddles calls, you fly (no readback)",
     table(["You are...", "Paddles says"], [
-        ["A little high (0.7&deg; or more)", "\"A little high.\""],
+        ["A little high (0.6&deg; or more)", "\"A little high.\""],
+        ["A little low (0.35&deg; or more)", "\"A little low.\""],
         ["High (1.2&deg; or more)", "\"You're high.\" Still high 3 s later: \"<b>You're high, bring it down.</b>\""],
         ["Low (0.6&deg; or more), far out", "\"You're low, power.\""],
         ["Low, inside about 0.6 nm", "\"<b>Power!</b>\" Still low right after: \"<b>POWER!</b>\""],
