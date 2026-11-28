@@ -114,6 +114,10 @@ v1.40 (operator 2026-11-11): Hitman passes the 9-line in three blocks of three l
 each read back by the pilot; wrong readback = the block again; "say again" / "say again line 6";
 "confirmed. Report IP inbound." after the third (card 13; cmd/atc/jtac_brief.go).
 
+v1.50 (operator 2026-11-28) follows origin/main bd9fb42: Paddles adds "A little low." (0.35 deg low, graded
+(LO), too small for power) and says "A little high." from 0.6 deg (was 0.7), so the calls match the grade
+(card 10; pkg/lso CallLittleLow).
+
 v1.49 (operator 2026-11-27) follows origin/main 13246f7: Paddles says "Hornet in the groove, three-quarters
 of a mile, call the ball" at 1.0 nm (was 0.75 nm); wait for it - a ball call before it means no prompt; Paddles
 holds its corrections (not power) until the ball call, up to 8 s; then "Roger ball" and the groove calls (card 10;
@@ -185,8 +189,8 @@ CARDS = os.path.join(CACHE, "cards")      # kneeboard renders, only used to feed
 LOGO = os.path.join(os.path.dirname(PACKET), "vsfg7_patch.png")
 NK.set_logo(LOGO, "circle")
 
-VER = "v1.49"
-DATE = "27 NOV 2026"   # release date of VER - change it together with VER
+VER = "v1.50"
+DATE = "28 NOV 2026"   # release date of VER - change it together with VER
 STAMP = "%s  ·  %s" % (VER, DATE)
 
 EYE_ALL = "vSFG-7  ·  SKYEYE ATC  ·  HORNET + VIPER"
