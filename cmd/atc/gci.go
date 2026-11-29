@@ -416,7 +416,7 @@ func runGCI(ctx context.Context, apiKey string) {
 				if who, ok := leadCallsign(text, store.CallsignByNumber); ok {
 					pos, have := store.Get(who)
 					log.Info().Str("text", text).Str("callsign", who).Bool("onScope", have).Msg("GCI: damaged - nearest field")
-					return "", divertReply(gciSpoken(who), strings.ToUpper(cs), pos, have, divertFields())
+					return "", divertReply(gciSpoken(who), strings.ToUpper(cs), pos, have, divertFields()) + squawk7700(strings.ToLower(text))
 				}
 			}
 			if t := gciAliases(text); t != text {

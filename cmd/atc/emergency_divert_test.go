@@ -80,3 +80,20 @@ func TestDivertSkipsRedFields(t *testing.T) {
 		t.Errorf("all red: %q", r)
 	}
 }
+
+func TestSquawk7700OnDeclaredEmergency(t *testing.T) {
+	for _, s := range []string{"darkstar, raider 302, mayday, i'm hit", "command, 302 declaring emergency", "raider 302 engine fire", "pan pan pan, 302 hydraulic failure"} {
+		if squawk7700(s) != " Squawk seven seven zero zero." {
+			t.Errorf("%q: no 7700", s)
+		}
+	}
+	for _, s := range []string{"darkstar, raider 302, request nearest field", "302 request divert", "302 request bda"} {
+		if squawk7700(s) != "" {
+			t.Errorf("%q: 7700 given", s)
+		}
+	}
+	_, r := guardReply("Guard, Raider 302, mayday, I'm hit", "Guard", nil)
+	if !strings.HasSuffix(r, "Squawk seven seven zero zero.") {
+		t.Errorf("guard: %q", r)
+	}
+}

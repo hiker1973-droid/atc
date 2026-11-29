@@ -35,6 +35,26 @@ func isDamagedCall(lower string) bool {
 	return damagedRe.MatchString(lower)
 }
 
+// divertOnlyRe: asking for the nearest field / a divert is not by itself a
+// declared emergency.
+var divertOnlyRe = regexp.MustCompile(`(?i)\bnearest\s+(?:air)?field|\bnearest\s+(?:base|runway|airport)|\brequest\s+divert|\bdivert\s+field`)
+
+// declaresEmergency: a damage / mayday / pan pan / emergency call, not just a
+// request for the nearest field.
+func declaresEmergency(lower string) bool {
+	return isDamagedCall(lower) && damagedRe.MatchString(divertOnlyRe.ReplaceAllString(lower, " "))
+}
+
+// squawk7700 is " Squawk seven seven zero zero." for a declared emergency,
+// else "" (operator 2026-11-29: "if a pilot declares a emergency you need to
+// tell them to squawk 7700").
+func squawk7700(lower string) string {
+	if !declaresEmergency(lower) {
+		return ""
+	}
+	return " Squawk seven seven zero zero."
+}
+
 // divertField is the nearest field to pos and its true bearing and range.
 func divertField(pos orb.Point, fields []*airfield.Airfield) (fld *airfield.Airfield, brgTrue, nm float64) {
 	nm = math.MaxFloat64

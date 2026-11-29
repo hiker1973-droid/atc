@@ -722,7 +722,7 @@ func (c *ATCController) HandleRequest(ctx context.Context, req *ATCRequest) {
 		}
 		response = c.composer.EmergencyAck(
 			req.Callsign, c.runwayFor(ac), s.WindFromMag, s.WindKts, s.AltimeterInHg,
-		)
+		) + c.emergencySquawk(req)
 
 	case RequestSoulsFuel:
 		response = c.emergencyDetails(req, ac)

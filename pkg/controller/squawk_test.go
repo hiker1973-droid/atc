@@ -42,3 +42,15 @@ func TestSquawkAtStartupAndTaxi(t *testing.T) {
 		t.Errorf("not rostered: %q", got)
 	}
 }
+
+func TestEmergencySquawk7700(t *testing.T) {
+	if got := squawkCall(t, SquawkInfo{}, "Test Tower, Venom 203, mayday mayday, engine fire"); !strings.HasSuffix(got, "Squawk seven seven zero zero.") {
+		t.Errorf("mayday, unrostered: %q", got)
+	}
+	if got := squawkCall(t, SquawkInfo{Assigned: "1507", Current: "1507"}, "Test Tower, Venom 203, declaring an emergency"); !strings.HasSuffix(got, "Squawk seven seven zero zero.") {
+		t.Errorf("emergency on roster code: %q", got)
+	}
+	if got := squawkCall(t, SquawkInfo{Current: "7700", Reported: true}, "Test Tower, Venom 203, mayday"); strings.Contains(got, "Squawk") {
+		t.Errorf("already 7700: %q", got)
+	}
+}

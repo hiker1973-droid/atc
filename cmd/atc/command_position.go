@@ -90,7 +90,7 @@ func commandReply(text, callsign, channelName string, store *tacviewPositions) s
 			if store != nil {
 				pos, ok = store.Get(who)
 			}
-			return divertReply(who, channelName, pos, ok, divertFields())
+			return divertReply(who, channelName, pos, ok, divertFields()) + squawk7700(strings.ToLower(text))
 		}
 	}
 	if resp := commandPositionResponse(text, callsign, channelName, store, nearestFieldMagVar); resp != "" {

@@ -85,6 +85,7 @@ func guardReply(text, name string, store *tacviewPositions) (string, string) {
 		if !damaged {
 			resp = strings.Replace(resp, ", declare your emergency.", ", say intentions.", 1)
 		}
+		resp += squawk7700(lower)
 		return cs, resp
 	case addressed && guardRadioCheckRe.MatchString(lower) && cs != "":
 		return cs, cs + ", " + name + ", loud and clear."

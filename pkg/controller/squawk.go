@@ -39,3 +39,16 @@ func (c *ATCController) squawkSuffix(req *ATCRequest, when string) string {
 		Msg("IFF roster - squawk assigned")
 	return " " + c.composer.Squawk(info.Assigned)
 }
+
+// emergencySquawk is " Squawk seven seven zero zero." for a declared
+// emergency (operator 2026-11-29: "if a pilot declares a emergency you need
+// to tell them to squawk 7700"), unless SRS shows the jet already on 7700.
+// Caller holds c.mu (HandleRequest).
+func (c *ATCController) emergencySquawk(req *ATCRequest) string {
+	if fn := c.squawkFn; fn != nil && req != nil && req.Origin != "" {
+		if fn(req.Origin).Current == "7700" {
+			return ""
+		}
+	}
+	return " " + c.composer.Squawk("7700")
+}

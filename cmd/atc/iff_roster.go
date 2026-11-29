@@ -59,19 +59,20 @@ func squawkFor(origin string) controller.SquawkInfo {
 	if origin == "" {
 		return controller.SquawkInfo{}
 	}
+	// The live code is filled in for every client (the emergency 7700 check
+	// needs it); Assigned only for a rostered pilot.
+	radio := srsNames.radioOf(origin)
+	info := controller.SquawkInfo{Unit: radio.Unit, Reported: radio.Has}
+	if radio.Has {
+		info.Current = radio.IFF.Squawk()
+	}
 	r := currentRoster()
 	name := srsNames.name(origin)
 	if r == nil || name == "" {
-		return controller.SquawkInfo{}
+		return info
 	}
-	e, ok := r.Match(name)
-	if !ok {
-		return controller.SquawkInfo{}
-	}
-	radio := srsNames.radioOf(origin)
-	info := controller.SquawkInfo{Assigned: e.Mode3, Pilot: e.Label(), Unit: radio.Unit, Reported: radio.Has}
-	if radio.Has {
-		info.Current = radio.IFF.Squawk()
+	if e, ok := r.Match(name); ok {
+		info.Assigned, info.Pilot = e.Mode3, e.Label()
 	}
 	return info
 }
