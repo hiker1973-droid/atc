@@ -87,8 +87,29 @@ def segment_points(p):
 def poly(points, colour, width=2.4, dash=""):
     if len(points) < 2:
         return ""
-    return '<polyline fill="none" stroke="%s" stroke-width="%s" stroke-dasharray="%s" points="%s"/>' % (
+    return '<polyline fill="none" stroke="%s" stroke-width="%s" stroke-dasharray="%s" stroke-linejoin="round" points="%s"/>' % (
         colour, width, dash, " ".join("%.1f,%.1f" % q for q in points))
+
+
+def track(points, colour, width=2.6, dash=""):
+    """A flown track as a smooth curve through every logged point (Catmull-Rom as cubic
+    Beziers), not straight segments between them (operator 2026-11-29: "a little straight
+    line. Any way to smooth the lines out?"). The curve still passes through each sample."""
+    pts = [q for i, q in enumerate(points) if i == 0 or (abs(q[0] - points[i - 1][0]) + abs(q[1] - points[i - 1][1])) > 0.05]
+    if len(pts) < 3:
+        return poly(pts, colour, width, dash)
+    d = ["M%.1f %.1f" % pts[0]]
+    for i in range(len(pts) - 1):
+        p0, p1, p2 = pts[max(i - 1, 0)], pts[i], pts[i + 1]
+        p3 = pts[min(i + 2, len(pts) - 1)]
+        c1 = (p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6)
+        c2 = (p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6)
+        d.append("C%.1f %.1f %.1f %.1f %.1f %.1f" % (c1 + c2 + p2))
+    return ('<path fill="none" stroke="%s" stroke-width="%s" stroke-dasharray="%s" stroke-linecap="round" '
+            'stroke-linejoin="round" d="%s"/>' % (colour, width, dash, " ".join(d)))
+
+
+track_ = track
 
 
 def dots(points):
@@ -170,7 +191,7 @@ def groove_side(pts, wire=None):
     for off, col in ((0.5, YEL), (0.0, GRN), (-0.7, RED)):
         s.append(poly([(px(0), py(0, GS_DEG + off)), (px(2000), py(2000, GS_DEG + off))], col, 1.6, "5 4"))
     track = [(px(a), py(a, GS_DEG + g)) for a, g, *_ in sorted(pts, key=lambda q: q[0]) if 0 <= a <= 2000]
-    s.append(poly(track, WHITE, 2.6) or dots(track))
+    s.append(track_(track, WHITE, 2.6) or dots(track))
     s.append(text(PW - 8, 18, "side view, glideslope %.1f degrees" % GS_DEG, 12, MUTED, "end"))
     return "".join(s) + "</svg>"
 
@@ -202,7 +223,7 @@ def groove_top(pts, groove_s=None, wind=None, wire=None):
         s.append('<path d="M%.1f %d q%d %d 0 %d" fill="none" stroke="#484f58" stroke-width="1"/>' % (x - 5, 24, 8, (TH - 48) / 2, TH - 48))
         s.append(text(x, TH - 8, lab, 12, MUTED, "middle"))
     track = [(px(a), py(a, l)) for a, _, l, *__ in sorted(pts, key=lambda q: q[0]) if 0 <= a <= 2000]
-    s.append(poly(track, WHITE, 2.6) or dots(track))
+    s.append(track_(track, WHITE, 2.6) or dots(track))
     if groove_s:  # T-19: seconds in the groove, pointed at the half-mile point
         x, y = px(0.5 * M_NM), y0 - 0.75 * 0.5 * M_NM * math.tan(math.radians(0.3))
         s.append(note(x - 70, y0 - 110, "T-%d" % round(groove_s)) + arrow(x - 56, y0 - 100, x, y - 6))
@@ -265,7 +286,7 @@ def approach_view(pat, brc=None, wind=None, wire=None):
         s.append(wire_ticks(lambda m: (sx - 6 - m * 0.38 * ca, sy - 7 + m * 0.38 * sa), wire, 7, (sx - 52, sy + 44)))
         ring_boxes.append((sx - 80, sy + 22, sx - 20, sy + 52))
     pts = [(sx + row[0] * k, sy + row[1] * k, row[2]) for row in pat]
-    s.append(poly([(x, y) for x, y, _ in pts], WHITE, 2.4))
+    s.append(track_([(x, y) for x, y, _ in pts], WHITE, 2.4))
     if wind:
         s.append(wind_arrow(100, 468, *wind))
     ring_boxes += [(sx - 130, sy - 52, sx + 4, sy + 20)]  # the ship and its BRC label
@@ -514,7 +535,7 @@ def post_cards(hook, log_passes, days):
         if coarse:
             pts = segment_points(p)
         png = gp.screenshot(card_html(p, names.get(key, p["callsign"]), pts, coarse, match(p, patterns), brc_for(p, patterns), context_for(p, contexts),
-                                      ps.pilot_line(names.get(key, p["callsign"]), everyone.get(key, []))), 1080, 1760)
+                                      ps.pilot_line(names.get(key, p["callsign"]), everyone.get(key, []))), 1080, 1760, scale=2)
         made = gp.send(hook + "?wait=true", "POST", png, "")
         ids[pass_key(p)] = str(made.get("id", ""))  # kept so a card can be replaced (repost_last) instead of duplicated
         posted.add(pass_key(p))

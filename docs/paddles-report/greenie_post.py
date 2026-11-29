@@ -268,7 +268,8 @@ td.s{width:54px;font-weight:700}td.e{width:54px}
         logo, ago or "-", board_avg, "".join(body), key)
 
 
-def screenshot(src_html, height, width=1700):
+def screenshot(src_html, height, width=1700, scale=1):
+    """PNG of the page. scale=2 renders at twice the pixels (smoother lines in Discord)."""
     for edge in (r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
                  r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"):
         if os.path.exists(edge):
@@ -280,6 +281,7 @@ def screenshot(src_html, height, width=1700):
         open(src, "w", encoding="utf-8").write(src_html)
         subprocess.run([edge, "--headless", "--disable-gpu", "--hide-scrollbars", "--no-first-run",
                         "--user-data-dir=" + os.path.join(d, "p"), "--window-size=%d,%d" % (width, height),
+                        "--force-device-scale-factor=%s" % scale,
                         "--screenshot=" + out, "file:///" + src.replace("\\", "/")],
                        check=True, capture_output=True, timeout=90)
         return open(out, "rb").read()

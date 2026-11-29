@@ -60,7 +60,7 @@ def overlay(trk):
         if key in ("OK", "(OK)", "_OK_"):
             colour = {"OK": "#66c200", "(OK)": "#3fb950", "_OK_": "#f2d600"}[key]
         pts = [(SX + r[0] * K, SY + r[1] * K) for r in pat]
-        s.append(pc.poly(pts, colour, 1.8) + '<!-- %s -->' % html.escape(p["callsign"]))
+        s.append(pc.track(pts, colour, 1.8) + '<!-- %s -->' % html.escape(p["callsign"]))
         bi = pc.break_index(pat)
         if bi is not None:
             s.append('<circle cx="%.1f" cy="%.1f" r="4" fill="%s" stroke="#fff" stroke-width="1"/>' % (pts[bi][0], pts[bi][1], colour))

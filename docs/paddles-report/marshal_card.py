@@ -150,7 +150,7 @@ def stack_view(rec, mates, brc, name, carrier=None):
         legs[0].append(legs[1][0])
     for pts_, col in ((legs[0], GRN), (legs[1], YEL)):
         if len(pts_) > 1:
-            s.append(pc.poly(pts_, col, 2.6))
+            s.append(pc.track(pts_, col, 2.6))
     if not (rec.get("track") or []) and len([f for f in rec["fixes"] if f[3] is not None]) > 1:
         s.append(pc.poly([pt(f[3], f[2]) for f in rec["fixes"] if f[3] is not None], WHITE, 2.4, "6 5"))
     for n, (kind, when, d, brg, ang) in enumerate(f for f in rec["fixes"] if f[3] is not None):
@@ -199,7 +199,7 @@ def commence_view(rec, mates, name):
         legs[0].append(legs[1][0])
     for pts_, col in ((legs[0], GRN), (legs[1], YEL)):
         if len(pts_) > 1:
-            s.append(pc.poly(pts_, col, 2.8))
+            s.append(pc.track(pts_, col, 2.8))
     t = lambda x: x.strftime("%H:%M") if x else ""
     real = [f for f in rec["fixes"] if f[3] is not None and f[4] is not None]
     for n, (kind, when, d, brg, ang) in enumerate(real):
@@ -246,7 +246,7 @@ def case1_stack_view(rec, brc, name, carrier=None):
     if fix:
         x, y = pt(fix[3], fix[2])
         if rec.get("track"):
-            s.append(pc.poly([pt(brg_, d_) for _, d_, brg_, _ in rec["track"]], WHITE, 2.2))
+            s.append(pc.track([pt(brg_, d_) for _, d_, brg_, _ in rec["track"]], WHITE, 2.2))
         s.append('<circle cx="%.1f" cy="%.1f" r="6" fill="#1f6feb" stroke="%s" stroke-width="2"/>' % (x, y, YEL))
         s.append(pc.note(x, y - 30, "checked in %d NM, angels %d" % (fix[2], fix[4] or 0), 15, "middle") + pc.arrow(x, y - 20, x, y - 8))
         s.append(pc.text(x, y + 26, "%s %s" % (name(rec), rec["checkin"].strftime("%H:%M")), 13, "#e6edf3", "middle"))
@@ -331,7 +331,7 @@ def _case1_pattern(rec, mates, brc, name, W, H, far, detail):
             legs[0].append(legs[1][0])
         for pts_, col in ((legs[0], GREEN), (legs[1], YEL)):
             if len(pts_) > 1:
-                s.append(pc.poly([xy(*q) for q in pts_], col, 2.6))
+                s.append(pc.track([xy(*q) for q in pts_], col, 2.6))
         ex, ey = xy(*(legs[1] or legs[0])[-1])
         s.append('<circle cx="%.1f" cy="%.1f" r="3.5" fill="#fff"/>' % (ex, ey))
         # the Marshal stack altitude: at the start, at each 500 ft change, and at the end of the track
@@ -346,7 +346,7 @@ def _case1_pattern(rec, mates, brc, name, W, H, far, detail):
                              + pc.text(px_ + 5, py_ - 5, "%s ft" % format(int(round(alt, -2)), ","), 11, "#e6edf3", "start"))
                 last_alt = alt
     if detail and has_pat:
-        s.append(pc.poly([xy(-pt[1] / M_NM, -pt[0] / M_NM) for pt in rec["pattern"]], "#ffffff", 2.8))
+        s.append(pc.track([xy(-pt[1] / M_NM, -pt[0] / M_NM) for pt in rec["pattern"]], "#ffffff", 2.8))
     abeam_box = None
     brk_box = None
     if detail and has_pat:
@@ -647,7 +647,7 @@ def post_new():
         if not started or first:
             continue
         rec = pattern_only_rec(p_)
-        png = gp.screenshot(build(rec, [rec], events, passes_), 1010, 1760)
+        png = gp.screenshot(build(rec, [rec], events, passes_), 1010, 1760, scale=2)
         out.append(("Paddles pattern | %s | %s | Case %s" % (rec["callsign"], p_["t"].strftime("%Y-%m-%d %H:%M"), rec["case"]), png))
     for group in (c3, c1):
         for rec in group:
@@ -658,7 +658,7 @@ def post_new():
             done_[key] = rec["checkin"].isoformat()
             if first:
                 continue
-            png = gp.screenshot(build(rec, group, events, passes_), 1010, 1760)
+            png = gp.screenshot(build(rec, group, events, passes_), 1010, 1760, scale=2)
             out.append(("Marshal | %s | %s | Case %s" % (rec["callsign"], rec["checkin"].strftime("%Y-%m-%d %H:%M"), rec["case"]), png))
     if out:
         post_cards(out)
@@ -684,7 +684,7 @@ def main():
     for rec, group, fname in ((c3[-1] if c3 else None, c3, "sample-marshal-card.png"), (c1[-1] if c1 else None, c1, "sample-marshal-card-case1.png")):
         if not rec:
             continue
-        png = gp.screenshot(build(rec, group, events, passes), 1010, 1760)
+        png = gp.screenshot(build(rec, group, events, passes), 1010, 1760, scale=2)
         open(os.path.join(out_dir, fname), "wb").write(png)
         print(os.path.join(out_dir, fname))
         done += 1
