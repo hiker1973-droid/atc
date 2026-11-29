@@ -176,6 +176,7 @@ import sys
 MISSIONS = r"C:\Users\afhin\Saved Games\DCS\Missions"
 sys.path.insert(0, os.path.join(MISSIONS, "_MISSION_TOOLKIT", "briefing"))
 import missioncard as MC  # noqa: E402,F401
+from PIL import Image  # noqa: E402  extra kneeboard pages (EXTRA_PAGES)
 import newpilot_kit as NK  # noqa: E402  guards + patch + draw-call recording
 import newpilot_slides as NS  # noqa: E402  the 16:9 PDF
 
@@ -183,6 +184,7 @@ PACKET = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # The pilot handouts folder (2026-10-21 tidy; was Desktop\SkyEye ATC Comms Packet).
 DESKTOP_COPY = r"C:\Users\afhin\OneDrive\Desktop\SKYEYE ATC Dev\Documentation"
 CACHE = os.path.join(PACKET, "_tools", "_cache")
+REPO = os.path.dirname(os.path.dirname(PACKET))  # repo root (docs/comms-packet -> ..)
 CARDS = os.path.join(CACHE, "cards")      # kneeboard renders, only used to feed the PDF
 # vSFG-7 group patch, docs/vsfg7_patch.png (operator 2026-10-22: "use this logo and update
 # anything we have future with this one"; was Missions\New Pilot packs\VMFA225_patch.png).
@@ -1557,6 +1559,12 @@ JET_DECKS = {
                  if f not in CARRIER_CARDS and f is not c16_texaco],
 }
 KNEEBOARD_FUNCS = JET_DECKS["FA-18C_hornet"] + [kb_freqs_viper, c16_shell]
+# Extra kneeboard pages built elsewhere: (after this card, source PNG, file stem).
+# Paddles Case I call sequence (docs/paddles-flow/build_paddles_kneeboard.py; operator 2026-11-29).
+EXTRA_PAGES = {
+    "FA-18C_hornet": [("c10_paddles", os.path.join(REPO, "docs", "paddles-flow", "Paddles_Case_I_Calls.png"),
+                       "paddles_case1")],
+}
 
 
 def kneeboards(pages):
@@ -1581,7 +1589,14 @@ def kneeboards(pages):
             name = fitted[f.__name__][0]
             stem = os.path.splitext(name)[0].split("_", 1)[1].replace("_viper", "")
             shutil.copy2(os.path.join(stage, name), os.path.join(d, "SkyEye_%02d_%s.jpg" % (i, stem)))
-        counts.append("%s %d" % (jet, len(JET_DECKS[jet])))
+        n = len(JET_DECKS[jet])
+        for after, src, stem in EXTRA_PAGES.get(jet, []):
+            # Squadron page from another builder, slotted in after a card without renumbering:
+            # "SkyEye_10a_..." sorts after "SkyEye_10_...", so "card 21" still means card 21.
+            k = 1 + [f.__name__ for f in JET_DECKS[jet]].index(after)
+            Image.open(src).convert("RGB").save(os.path.join(d, "SkyEye_%02da_%s.jpg" % (k, stem)), quality=92)
+            n += 1
+        counts.append("%s %d" % (jet, n))
     scales = [s for _, s in fitted.values()]
     print("kneeboard type scale %.2f - %.2f (PDF cards 1.95)" % (min(scales), max(scales)))
     with open(os.path.join(OMM_MOD, "README.txt"), "w", encoding="utf-8", newline="\r\n") as f:
