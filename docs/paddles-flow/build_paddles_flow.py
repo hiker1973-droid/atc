@@ -20,7 +20,7 @@ from reportlab.lib.units import inch
 from reportlab.platypus import KeepTogether, Paragraph, SimpleDocTemplate, Table, TableStyle
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-BUILD = "SkyEye main, 18 Oct 2026"
+BUILD = "Readback ATC main, 29 Nov 2026"
 OUT_NAME = "Paddles LSO Comms Flow.pdf"
 # Documentation only: the second copy in the folder root went with the 2026-10-21 tidy.
 DESKTOP = [r"C:\Users\afhin\OneDrive\Desktop\SKYEYE ATC Dev\Documentation"]
@@ -74,14 +74,20 @@ S.append(section("1. Marshal (306.300): get handed to Paddles",
     "Switch COMM 2 to 128.300. The rest of the recovery (check-in, stack, Charlie) is in the Comms Packet, "
     "Marshal cards."))
 
-S.append(section("2. Abeam (the 180)",
+S.append(section("2. Paddles (128.300): initial, break, abeam (the 180)",
     table(["Pilot", "Paddles"], [
+        ["Case I / II: \"<b>302, three mile initial</b>\"",
+         "\"<b>302, Paddles, roger, call the break.</b>\" (no ball call yet)"],
+        ["\"<b>302, in the break</b>\" (over the ship)", "\"<b>302, Paddles, roger, call abeam.</b>\""],
         ["\"<b>302 abeam</b>\" (or \"Paddles, Raider 302, abeam\")",
          "\"<b>302, Paddles contact, you've got 22 knots down the angle, 4 from starboard.</b>\" (wind over the deck)"],
         ["\"Paddles, Raider 302, <b>radio check</b>\" (or \"comm check\", \"how copy\")",
          "\"Raider 302, Paddles, loud and clear.\""],
     ], [3.3, 4.1]),
-    "Give your modex or full callsign with abeam: Paddles answers with whichever you said."))
+    "Give your modex or full callsign: Paddles answers with whichever you said. "
+    "<b>Case I / II: no groove call until you have flown the break and downwind</b> "
+    "(sequence: initial, break, abeam, then the groove call). Case III check-in: "
+    "\"Paddles contact, 302, call the ball at three-quarters of a mile.\""))
 
 S.append(section("3. The ball call (about 3/4 nm, on the glideslope)",
     table(["Pilot", "Paddles"], [
