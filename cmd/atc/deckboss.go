@@ -218,7 +218,7 @@ func deckbossLoop(ctx context.Context, srsAddr string, freqMHz float64, apiKey, 
 		}
 	}()
 
-	handleDeckbossCall := func(text, callsign string) {
+	handleDeckbossCall := func(text, callsign, origin string) {
 		lower := strings.ToLower(text)
 
 		// Address-led guard: pilot calls for §1 / §2 / §6 always lead with
@@ -248,7 +248,13 @@ func deckbossLoop(ctx context.Context, srsAddr string, freqMHz float64, apiKey, 
 				log.Debug().Str("text", text).Msg("Deckboss: §1 dropped — not address-led, likely self-echo")
 				return
 			}
-			// §1 check-in: assign cat or queue in conga
+			// §1 check-in: assign cat or queue in conga. A rostered pilot not
+			// on their IFF code gets "Squawk ..." on the end (iff_roster.go).
+			sq := ""
+			if code := deckSquawkCode(origin, callsign, "green jet"); code != "" {
+				sq = " " + comp.Squawk(code)
+			}
+			transmit := func(s string) { transmit(s + sq) }
 			catNum := assignCatForCaller(callsign, deckPositionCheck, atcCtrl, deck)
 			if catNum > 0 {
 				transmit(comp.DeckbossCatAssignment(callsign, catNum))
@@ -275,7 +281,11 @@ func deckbossLoop(ctx context.Context, srsAddr string, freqMHz float64, apiKey, 
 			// Startup on deck: the towers' Ground answers it, Deckboss was
 			// silent (Day 2026-10-19 17:05:23 "Deck boss Raider 302, request
 			// startup"). After request taxi so "startup and taxi" gets a cat.
-			transmit(fmt.Sprintf("%s, Deckboss, start at your discretion, call green jet.", callsign))
+			reply := fmt.Sprintf("%s, Deckboss, start at your discretion, call green jet.", callsign)
+			if code := deckSquawkCode(origin, callsign, "deck startup"); code != "" {
+				reply += " " + comp.Squawk(code)
+			}
+			transmit(reply)
 
 		case (containsAny(lower, "tension", "ready") && containsAny(lower, "cat")) || containsAny(lower, "shoot"):
 			if !addressed {
@@ -579,7 +589,7 @@ func deckbossLoop(ctx context.Context, srsAddr string, freqMHz float64, apiKey, 
 							text = srsCorrect(text, origin)
 							log.Info().Str("text", text).Msg("Deckboss heard")
 							cs := deckbossCallsign(text)
-							handleDeckbossCall(text, cs)
+							handleDeckbossCall(text, cs, origin)
 						}(frames)
 					}
 				}

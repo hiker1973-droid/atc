@@ -55,6 +55,21 @@ func currentRoster() *iff.Roster {
 
 // squawkFor is the controller's SquawkFn: the assigned code and live
 // transponder of the SRS client origin.
+// deckSquawkCode is the roster code Deckboss should give with startup / green
+// jet ("" = say nothing): a rostered pilot not on their code (operator
+// 2026-11-29: "Will Deckboss assign a squawk?" -> "yes add it"). Same rule as
+// the towers' squawkSuffix in pkg/controller/squawk.go.
+func deckSquawkCode(origin, callsign, at string) string {
+	info := squawkFor(origin)
+	if info.Assigned == "" || info.Current == info.Assigned {
+		return ""
+	}
+	log.Info().Str("callsign", callsign).Str("pilot", info.Pilot).Str("assigned", info.Assigned).
+		Str("current", info.Current).Bool("reported", info.Reported).Str("unit", info.Unit).Str("at", at).
+		Msg("IFF roster - squawk assigned")
+	return info.Assigned
+}
+
 func squawkFor(origin string) controller.SquawkInfo {
 	if origin == "" {
 		return controller.SquawkInfo{}
