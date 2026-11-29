@@ -84,6 +84,28 @@ func (t *Tracker) record(callsign string, s Ship, smp Sample, trackDeg float64, 
 	t.hist[callsign] = h
 }
 
+// downwindSinceInitial: in the jet's history, the last time he was downwind
+// (within 30 degrees of the reciprocal of BRC) is later than the last time he
+// was on the initial (within 20 degrees of BRC, more than 1.5 nm astern). A
+// history under a minute long (he just appeared on Tacview) does not block:
+// Paddles cannot tell where he has been.
+func (t *Tracker) downwindSinceInitial(callsign string) bool {
+	h := t.hist[callsign]
+	if len(h) < 2 || h[len(h)-1].at.Sub(h[0].at) < time.Minute {
+		return true
+	}
+	var lastDown, lastInitial time.Time
+	for _, p := range h {
+		switch {
+		case relOff(p.trackRel, 180) <= 30:
+			lastDown = p.at
+		case relOff(p.trackRel, 0) <= 20 && p.aft > 1.5*mPerNm:
+			lastInitial = p.at
+		}
+	}
+	return !lastDown.IsZero() && lastDown.After(lastInitial)
+}
+
 // relOff is how far a track is from a relative heading, in degrees.
 func relOff(trackRel, want float64) float64 { return angleDiff(trackRel, want) }
 

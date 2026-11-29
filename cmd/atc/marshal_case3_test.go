@@ -123,6 +123,11 @@ func TestWilburCase3Calls(t *testing.T) {
 	}
 	// "three-mile initial" on Paddles: a check-in, told to call the ball.
 	f := newLSOFeed(lso.NimitzParams(), func(lso.Call) {})
+	// Case I: the initial starts the overhead; the ball comes after the abeam (operator 2026-11-29).
+	if cs, resp := f.heard("Raider 319, three-mile initial."); cs != "Raider 319" || resp != "Raider 319, Paddles, roger, call the break." {
+		t.Errorf("case I three-mile initial: %q %q", cs, resp)
+	}
+	f.tr.Case = func() int { return 3 }
 	if cs, resp := f.heard("Raider 319, three-mile initial."); cs != "Raider 319" || resp != "Paddles contact, Raider 319, call the ball at three-quarters of a mile." {
 		t.Errorf("three-mile initial: %q %q", cs, resp)
 	}
@@ -130,7 +135,8 @@ func TestWilburCase3Calls(t *testing.T) {
 	if _, resp := f.heard("319, Hornet ball, 4.4."); resp != netHandled {
 		t.Errorf("ball call: %q", resp)
 	}
-	if lsoCheckInRe.MatchString(lsoCheckInReply("Raider 319")) || lsoCheckInRe.MatchString(lsoAbeamReply("Raider 319")) {
+	if lsoCheckInRe.MatchString(lsoCheckInReply("Raider 319")) || lsoCheckInRe.MatchString(lsoAbeamReply("Raider 319")) ||
+		lsoCheckInRe.MatchString(lsoInitialReply("Raider 319")) || lsoBreakRe.MatchString(lsoInitialReply("Raider 319")) {
 		t.Error("Paddles' own reply reads as a check-in")
 	}
 }

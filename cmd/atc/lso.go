@@ -414,6 +414,17 @@ func (f *lsoFeed) heard(text string) (string, string) {
 		if cs == "" {
 			return "", ""
 		}
+		// Case I/II: "3 mile initial" is the start of the overhead; the ball
+		// comes after the break and the abeam (operator 2026-11-29).
+		f.lock()
+		caseNow := 0
+		if f.tr.Case != nil {
+			caseNow = f.tr.Case()
+		}
+		f.unlock()
+		if caseNow != 3 && lsoInitialRe.MatchString(text) {
+			return cs, lsoInitialReply(cs)
+		}
 		return cs, lsoCheckInReply(cs)
 	case lsoBreakRe.MatchString(text):
 		// "302 in the break": Paddles copies and asks for the abeam call,
@@ -439,6 +450,15 @@ func (f *lsoFeed) heard(text string) (string, string) {
 // lsoCheckInRe is a jet checking in with Paddles on a straight-in: "three-mile
 // initial", "three miles", "checking in".
 var lsoCheckInRe = regexp.MustCompile(`(?i)\b(?:(?:three|3)[\s-]*miles?(?:\s+initial)?|initial|checking in|check in)\b`)
+
+// lsoInitialRe is the Case I "initial" call (as opposed to a bare "three miles" or "checking in").
+var lsoInitialRe = regexp.MustCompile(`(?i)\binitial\b`)
+
+// lsoInitialReply is Paddles' answer to a Case I/II "3 mile initial": the
+// sequence is initial, break, abeam, then the groove call.
+func lsoInitialReply(cs string) string {
+	return cs + ", Paddles, roger, call the break."
+}
 
 // lsoCheckInReply is Paddles' answer to a Case III check-in.
 func lsoCheckInReply(cs string) string {

@@ -454,6 +454,15 @@ func (t *Tracker) Update(callsign, model string, s Ship, smp Sample) Call {
 			g.height < 0 || math.Abs(lineup) > grooveMaxLineup || angleDiff(trackDeg, axis) > grooveMaxHdgOff {
 			return ""
 		}
+		// Case I/II: the groove comes after the break and the abeam. A jet
+		// descending up the initial passes the gate above (Wilbur, Day
+		// 2026-11-29 11:11: groove call and a graded wave-off on his 3 mile
+		// initial), so no pass starts until he has flown downwind.
+		if t.Case == nil || t.Case() != 3 {
+			if !t.downwindSinceInitial(callsign) {
+				return ""
+			}
+		}
 		pass = &Pass{Callsign: callsign, Model: model, Started: smp.At, lastSaid: make(map[Call]time.Time), minAstern: g.astern}
 		t.passes[callsign] = pass
 		if e, ok := t.takeEarlyBall(callsign, smp.At); ok {

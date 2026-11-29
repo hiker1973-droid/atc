@@ -793,13 +793,19 @@
  },
  {
   "role": "lso",
+  "say": "Paddles, Raider 302, three-mile initial.",
+  "tower": "",
+  "want": "initial"
+ },
+ {
+  "role": "lso",
   "say": "Paddles, Raider 302, in the break.",
   "tower": "",
   "want": "break"
  },
  {
   "role": "lso",
-  "say": "Paddles, Raider 302, three-mile initial.",
+  "say": "Paddles, Raider 302, three miles.",
   "tower": "",
   "want": "check_in"
  },
