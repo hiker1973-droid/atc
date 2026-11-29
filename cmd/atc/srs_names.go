@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"github.com/rs/zerolog/log"
+	"github.com/vsfg7/atc/pkg/iff"
 )
 
 // SRS client names fix callsigns Whisper half-hears. Every SRS client is
@@ -27,14 +28,26 @@ import (
 type srsNameBook struct {
 	mu    sync.RWMutex
 	names map[string]string // client GUID -> SRS name
+	radio map[string]srsRadio // client GUID -> last known unit + transponder (iff_roster.go)
 }
 
-var srsNames = &srsNameBook{names: make(map[string]string)}
+var srsNames = &srsNameBook{names: make(map[string]string), radio: make(map[string]srsRadio)}
+
+// srsRadio is the last unit and IFF an SRS client reported.
+type srsRadio struct {
+	Unit string
+	IFF  iff.Transponder
+	Has  bool // an iff block has been seen
+}
 
 // srsClient is the part of an SRS client record we read.
 type srsClient struct {
 	ClientGuid string
 	Name       string
+	RadioInfo  *struct {
+		Unit string           `json:"unit"`
+		IFF  *iff.Transponder `json:"iff"`
+	}
 }
 
 // note reads one SRS server message: a sync carries every client
@@ -53,6 +66,17 @@ func (b *srsNameBook) note(line []byte) {
 		if c.ClientGuid != "" && strings.TrimSpace(c.Name) != "" {
 			b.names[c.ClientGuid] = strings.TrimSpace(c.Name)
 		}
+		// UPDATE messages can come without RadioInfo: keep the last IFF.
+		if c.ClientGuid != "" && c.RadioInfo != nil {
+			r := b.radio[c.ClientGuid]
+			if c.RadioInfo.Unit != "" {
+				r.Unit = c.RadioInfo.Unit
+			}
+			if c.RadioInfo.IFF != nil {
+				r.IFF, r.Has = *c.RadioInfo.IFF, true
+			}
+			b.radio[c.ClientGuid] = r
+		}
 	}
 	if msg.Client != nil {
 		add(*msg.Client)
@@ -60,6 +84,13 @@ func (b *srsNameBook) note(line []byte) {
 	for _, c := range msg.Clients {
 		add(c)
 	}
+}
+
+// radioOf is the client's last reported unit and transponder.
+func (b *srsNameBook) radioOf(origin string) srsRadio {
+	b.mu.RLock()
+	defer b.mu.RUnlock()
+	return b.radio[origin]
 }
 
 func (b *srsNameBook) name(origin string) string {

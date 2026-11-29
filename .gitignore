@@ -59,3 +59,7 @@ cmd/installer/payload/*.pdf
 sides.json
 # Settings > Roles writes the stations added there (cmd/launcher/addedroles.go)
 start_added_*.bat
+
+# vSFG-7 IFF roster: per rig, edited from the launcher Pilots page and synced across the fleet
+vsfg7-iff-roster.json
+vsfg7-iff-roster.json.tmp

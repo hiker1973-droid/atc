@@ -70,6 +70,16 @@
  #ed .prev { font-size: 1.25rem; font-weight: 700; margin: 0.9rem 0 0.1rem; color: var(--blue); }
  #ed .btns { display: flex; gap: 0.5rem; margin-top: 1rem; align-items: center; }
  #ed .err { color: var(--red); font-size: 0.82rem; min-height: 1.1em; margin-top: 0.4rem; }
+ #iff { margin-top: 1.2rem; }
+ #iff h2 { font-size: 1rem; margin: 0 0 0.3rem; }
+ #iff table th { position: static; cursor: default; }
+ #iff tbody tr { cursor: default; }
+ #iff .add { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: end; padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--border); }
+ #iff .add label { display: block; color: var(--muted); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.2rem; }
+ #iff select { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 5px; padding: 0.3rem 0.4rem; }
+ #iff .msg { padding: 0.4rem 0.9rem; font-size: 0.83rem; min-height: 1.2em; }
+ #iff .msg.err { color: var(--red); } #iff .msg.ok { color: var(--green); }
+ .code { font-family: Consolas, monospace; font-weight: 700; color: var(--blue); }
 </style>
 </head>
 <body>
@@ -90,6 +100,24 @@
     <tbody id="body"><tr><td class="empty" colspan="14">Loading…</td></tr></tbody>
   </table></div>
   <div id="detail"></div>
+  <section id="iff">
+    <h2>IFF roster <span class="muted" style="font-weight:400;font-size:0.8rem">Mode 3 codes. Towers give these at startup and taxi. Changes go to every server.</span></h2>
+    <div class="panel">
+      <div class="add" id="iff-add" style="display:none">
+        <div><label>Flight</label><select id="iff-flight"><option>Raider</option><option>Venom</option><option value="">(none yet)</option></select></div>
+        <div><label>Number</label><input id="iff-num" size="6" placeholder="302"></div>
+        <div><label>Pilot</label><input id="iff-pilot" size="12" placeholder="Jedi"></div>
+        <div><label>Aircraft</label><select id="iff-ac"><option value="FA-18C_hornet">F/A-18C</option><option value="F-16C_50">F-16C</option><option value="F-14B">F-14B</option><option value="AV8BNA">AV-8B</option><option value="A-10C_2">A-10C</option><option value="">Other</option></select></div>
+        <div><label>Code</label><input id="iff-code" size="5" placeholder="auto"></div>
+        <div><label><input type="checkbox" id="iff-prov"> provisional</label></div>
+        <button class="on" onclick="iffAdd()">Add / update pilot</button>
+        <span class="spacer"></span><button onclick="iffSync()" title="Copy this server's roster to every server in the fleet">Sync to all servers</button>
+      </div>
+      <div class="msg" id="iff-msg"></div>
+      <table><thead><tr><th class="l">Code</th><th class="l">Callsign</th><th class="l">Pilot</th><th class="l">SRS name</th><th class="l">Aircraft</th><th></th></tr></thead>
+      <tbody id="iff-body"><tr><td class="empty" colspan="6">Loading…</td></tr></tbody></table>
+    </div>
+  </section>
 </main>
 <div id="ed" onclick="if(event.target===this)edClose()"><div class="dlg">
   <h3>Edit pilot name</h3>
@@ -282,6 +310,55 @@ setx SKYEYE_DCSSB_DB "postgres://skyeye_read:pick-one@127.0.0.1:5432/dcsserverbo
   If the three servers share one DCSServerBot database, point all three at it; the page counts each slot once.`;
 }
 
+
+// IFF roster (cmd/launcher/iffroster.go, pkg/iff).
+let iffCanEdit = false;
+function iffMsg(t, ok) { const m = $('iff-msg'); m.textContent = t; m.className = 'msg ' + (ok ? 'ok' : 'err'); }
+async function iffLoad() {
+  const d = await fetch('/api/iff-roster', { cache: 'no-store' }).then(r => r.json()).catch(() => null);
+  if (!d) { $('iff-body').innerHTML = '<tr><td class="empty" colspan="6">Could not load the roster.</td></tr>'; return; }
+  iffCanEdit = !!d.canEdit;
+  $('iff-add').style.display = iffCanEdit ? 'flex' : 'none';
+  if (d.error) iffMsg('Roster problem: ' + d.error, false);
+  const ps = (d.roster && d.roster.pilots) || [];
+  $('iff-body').innerHTML = ps.length ? ps.map(p => `<tr><td class="l code">${esc(p.mode3)}</td><td class="l">${esc(p.callsign || '')}</td>
+    <td class="l">${esc(p.pilot)}${p.provisional ? ' <span class="muted">(provisional)</span>' : ''}</td><td class="l muted">${esc(p.srsName)}</td>
+    <td class="l">${esc(p.aircraft || '')}</td><td>${iffCanEdit ? `<button class="pen" data-p="${esc(p.pilot)}" onclick="iffRemove(this.dataset.p)">Remove</button>` : ''}</td></tr>`).join('')
+    : `<tr><td class="empty" colspan="6">No pilots yet (${esc(d.path)}).</td></tr>`;
+}
+function iffSyncText(sync) {
+  const bad = Object.entries(sync || {}).filter(([, v]) => v !== 'ok');
+  return bad.length ? ' Not synced to: ' + bad.map(([k, v]) => k + ' (' + v + ')').join(', ') : (Object.keys(sync || {}).length ? ' Synced to all servers.' : '');
+}
+async function iffPost(body) {
+  const r = await fetch('/api/iff-roster', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) { iffMsg(await r.text(), false); return null; }
+  return r.json();
+}
+async function iffAdd() {
+  const flight = $('iff-flight').value, num = $('iff-num').value.trim(), pilot = $('iff-pilot').value.trim();
+  if (!pilot) { iffMsg('Enter the pilot name.', false); return; }
+  if (flight && !/^\d[\d-]*$/.test(num)) { iffMsg('Enter the flight number, e.g. 302.', false); return; }
+  const d = await iffPost({ op: 'add', callsign: flight ? flight + ' ' + num : '', pilot,
+    aircraft: $('iff-ac').value, mode3: $('iff-code').value.trim(), provisional: $('iff-prov').checked });
+  if (!d) return;
+  const e = d.result.entry;
+  iffMsg(`${d.result.updated ? 'Updated' : 'Added'} ${e.srsName}: squawk ${e.mode3}` +
+    (d.result.overflow ? ' (squadron block full, given an overflow code)' : '') + '.' + iffSyncText(d.sync), true);
+  $('iff-num').value = $('iff-pilot').value = $('iff-code').value = ''; $('iff-prov').checked = false;
+  async function iffSync() {
+  const d = await iffPost({ op: 'sync' });
+  if (d) iffMsg('Roster sent.' + iffSyncText(d.sync), true);
+}
+iffLoad();
+}
+async function iffRemove(pilot) {
+  const d = await iffPost({ op: 'remove', pilot });
+  if (!d) return;
+  iffMsg('Removed ' + pilot + '.' + iffSyncText(d.sync), true);
+  iffLoad();
+}
+iffLoad();
 drawRanges();
 load();
 setInterval(load, 120000);

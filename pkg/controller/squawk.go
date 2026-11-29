@@ -1,0 +1,41 @@
+package controller
+
+import "github.com/rs/zerolog/log"
+
+// SquawkInfo is what the IFF roster (cmd/atc/iff_roster.go) knows about the
+// radio a call came from. Assigned "" = not on the roster (or no roster).
+type SquawkInfo struct {
+	Assigned string // roster Mode 3, "1507"
+	Current  string // live Mode 3 from SRS, "" when off or not reported
+	Reported bool   // SRS has sent an IFF block for this client
+	Unit     string // DCS unit type, "FA-18C_hornet"
+	Pilot    string // roster label, for the log
+}
+
+// SetSquawkFn wires in the roster lookup. Startup approval and the taxi
+// clearance then end with "Squawk <code>." when a rostered pilot is not on
+// their assigned code. nil = off.
+func (c *ATCController) SetSquawkFn(fn func(origin string) SquawkInfo) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.squawkFn = fn
+}
+
+// squawkSuffix is " Squawk one five zero seven." for a rostered pilot not on
+// their code, else "". Hornets only report the code while the UFC IFF page
+// is up, so a Hornet with nothing reported is given the code too.
+// Caller holds c.mu (HandleRequest).
+func (c *ATCController) squawkSuffix(req *ATCRequest, when string) string {
+	fn := c.squawkFn
+	if fn == nil || req == nil || req.Origin == "" {
+		return ""
+	}
+	info := fn(req.Origin)
+	if info.Assigned == "" || info.Current == info.Assigned {
+		return ""
+	}
+	log.Info().Str("callsign", req.Callsign).Str("pilot", info.Pilot).Str("assigned", info.Assigned).
+		Str("current", info.Current).Bool("reported", info.Reported).Str("unit", info.Unit).Str("at", when).
+		Msg("IFF roster - squawk assigned")
+	return " " + c.composer.Squawk(info.Assigned)
+}

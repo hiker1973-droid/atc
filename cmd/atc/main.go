@@ -91,6 +91,7 @@ var (
 	flagMizPath         string
 	flagMizDir          string
 	flagMizWatchFile    string
+	flagIFFRoster       string
 	flagFootholdSave    string
 	flagFootholdTasking bool
 	flagTacviewAddr     string
@@ -215,6 +216,8 @@ func newRootCommand() *cobra.Command {
 	f.StringVar(&flagMizPath, "miz-path", "", "Path to a specific .miz to read weather from at boot (overrides --miz-dir)")
 	f.StringVar(&flagMizWatchFile, "miz-watch-file", filepath.Join(installDir(), "current_mission.txt"),
 		"File the DCS server hook (tools/dcs-hooks/vsfg7-current-mission.lua) writes the loaded mission's path to; polled every 30s and the new mission's weather applied live. Empty disables. Missing file = keep boot weather.")
+	f.StringVar(&flagIFFRoster, "iff-roster", filepath.Join(installDir(), "vsfg7-iff-roster.json"),
+		"vSFG-7 Mode 3 roster (iff_roster.go): startup and taxi replies give rostered pilots their assigned squawk. Missing file = feature off. Re-read when it changes.")
 	f.StringVar(&flagMizDir,  "miz-dir",  `C:\Users\Administrator\Saved Games\DCS.dcs_serverrelease\Missions`, "Dir scanned for the newest .miz when --miz-path is empty. Empty disables .miz auto-load.")
 	f.BoolVar(&flagCommandOnly, "command-only", false,
 		"Run as command channel only — no tower, no ATIS, no marshal")
@@ -635,6 +638,9 @@ func run(cmd *cobra.Command, args []string) error {
 		log.Info().Msg("traffic alerts enabled - tower warns aircraft converging near the field")
 	}
 	atcCtrl.SetReportFn(func(ev controller.CommsEvent) { recordCommsEvent(callsign, ev) })
+	if towerMode {
+		atcCtrl.SetSquawkFn(squawkFor) // IFF roster: iff_roster.go
+	}
 	// Seed weather. Priority: the mission the DCS server has loaded (the hook's
 	// --miz-watch-file) > explicit --miz-path > newest .miz in --miz-dir >
 	// --static-* flags. The loaded mission comes first because SKYEYE_MIZ and

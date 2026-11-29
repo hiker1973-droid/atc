@@ -45,6 +45,18 @@ func (c *ATCComposer) StartupApproval(callsign string, altimeterInHg float64) st
 	})
 }
 
+// Squawk assigns a Mode 3 code, digit by digit: "Squawk one five zero seven."
+func (c *ATCComposer) Squawk(code string) string {
+	words := map[rune]string{'0': "zero", '1': "one", '2': "two", '3': "three", '4': "four", '5': "five", '6': "six", '7': "seven"}
+	var out []string
+	for _, d := range code {
+		if w, ok := words[d]; ok {
+			out = append(out, w)
+		}
+	}
+	return "Squawk " + strings.Join(out, " ") + "."
+}
+
 // RadioCheck responds to a radio check — 3 variations.
 func (c *ATCComposer) RadioCheck(callsign string) string {
 	return pick([]string{

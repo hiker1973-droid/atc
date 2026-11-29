@@ -272,6 +272,9 @@ type ATCController struct {
 	parkingNext      int
 	groundName       string
 	groundTransmitFn func(ctx context.Context, text string)
+
+	// squawkFn looks up the IFF roster for a radio (squawk.go); nil = off.
+	squawkFn func(origin string) SquawkInfo
 }
 
 // NewATCController creates a controller for the given airfield.
@@ -565,7 +568,7 @@ func (c *ATCController) HandleRequest(ctx context.Context, req *ATCRequest) {
 
 
 	case RequestStartup:
-		response = c.composer.StartupApproval(req.Callsign, s.AltimeterInHg)
+		response = c.composer.StartupApproval(req.Callsign, s.AltimeterInHg) + c.squawkSuffix(req, "startup")
 
 	case RequestTaxiClear:
 		if wantsParking(req.Raw) {
@@ -582,7 +585,7 @@ func (c *ATCController) HandleRequest(ctx context.Context, req *ATCRequest) {
 		s.EnqueueDeparture(ac)
 		// Fields with a Ground position (Senaki) give the taxi route, as Ground.
 		ground = c.groundTransmitFn != nil
-		response = c.composer.TaxiClearance(req.Callsign, c.groundSpeaker(), s.ActiveRunway, s.AltimeterInHg, s.Airfield.TaxiVia[s.ActiveRunway])
+		response = c.composer.TaxiClearance(req.Callsign, c.groundSpeaker(), s.ActiveRunway, s.AltimeterInHg, s.Airfield.TaxiVia[s.ActiveRunway]) + c.squawkSuffix(req, "taxi")
 
 	case RequestTakeoffClear:
 		response = c.handleTakeoffRequest(ctx, req.Callsign, ac, s)
