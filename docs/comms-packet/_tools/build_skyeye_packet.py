@@ -191,8 +191,8 @@ CARDS = os.path.join(CACHE, "cards")      # kneeboard renders, only used to feed
 LOGO = os.path.join(os.path.dirname(PACKET), "vsfg7_patch.png")
 NK.set_logo(LOGO, "circle")
 
-VER = "v1.50"
-DATE = "28 NOV 2026"   # release date of VER - change it together with VER
+VER = "v1.51"
+DATE = "1 DEC 2026"   # release date of VER - change it together with VER
 STAMP = "%s  ·  %s" % (VER, DATE)
 
 EYE_ALL = "vSFG-7  ·  SKYEYE ATC  ·  HORNET + VIPER"
@@ -348,6 +348,9 @@ def c03_deckboss_flow():
           "\"deck is full, hold clear\".", False)],
         [("Checking in twice does not take a second cat.", True),
          ("If you are already in the line you are told your number.", False)],
+        [("On the IFF roster? You get your squawk.", True),
+         ("Startup and green jet end with \"Squawk ####\" if you are not already on your code. "
+          "Not realistic, but it helps tracking and missed calls.", False)],
     ])
     return save(c, "03_deckboss_flow.jpg")
 
@@ -1147,6 +1150,8 @@ def c13_towers():
          ("Radar check, traffic holds, go-around and speed calls need the rig's Tacview feed.", False)],
         [("IMC changes the pattern.", True),
          ("Ceiling under 1,500 ft or visibility under 3 nm: no overhead, straight-in only.", False)],
+        [("On the IFF roster? Startup and taxi end with your squawk.", True),
+         ("Not realistic, but it makes tracking and missed calls easier.", False)],
     ])
     NK.band(c, "THE TOWER CALLS YOU", "no request needed")
     c.kv([
