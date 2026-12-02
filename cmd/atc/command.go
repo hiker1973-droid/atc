@@ -131,6 +131,11 @@ func commandResponse(text, callsign, channelName string) string {
 		})
 	}
 
+	// "Switching over to Senaki Tower" (Day 2026-12-01 20:00, missed twice).
+	if isSwitchingToField(lower) {
+		return fmt.Sprintf("%s, %s, copy, switching approved, good day.", callsign, channelName)
+	}
+
 	// Fence out — leaving combat/training area (check before fence in/check
 	// so "fence out" isn't swallowed by a looser "fence" match).
 	if containsAny(lower, "fence out", "fence-out", "fenceout", "fencing out") {

@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"regexp"
 	"net"
 	"strconv"
 	"strings"
@@ -86,6 +87,11 @@ func newPilotTracker() *pilotTracker {
 var rtbPhrases = []string{"rtb", "returning to base", "request recovery", "request handoff",
 	"request tower", "request marshal", "inbound home plate", "bingo home plate"}
 
+var switchingToFieldRe = regexp.MustCompile(`\b(?:switching|pushing|push|switch|going)\b(?:\s+over)?(?:\s+to)?(?:\s+[\w-]+){0,2}?\s+(?:tower|ground|approach|departure)\b`)
+
+// isSwitchingToField: the pilot is leaving Command for a field frequency.
+func isSwitchingToField(lower string) bool { return switchingToFieldRe.MatchString(lower) }
+
 // isRecoveryCall: the pilot is done working and heading home.
 func isRecoveryCall(lower string) bool {
 	return containsAny(lower, rtbPhrases...) ||
@@ -108,6 +114,9 @@ func (t *pilotTracker) Note(callsign, text string) {
 	p.lastSeen = time.Now()
 	lower := strings.ToLower(text)
 	switch {
+	case isSwitchingToField(lower) && !strings.Contains(lower, "departure"):
+		// Already on the way to the field: no "contact tower" call later.
+		p.handedOff = true
 	case isRecoveryCall(lower):
 		if p.tasked {
 			// The crossing may have been skipped while tasked; count the

@@ -1939,6 +1939,11 @@ func transcribeAndHandle(ctx context.Context, apiKey, ffmpegPath string, frames 
 	log.Info().Str("text", text).Float64("rmsDb", lv.rmsDB).Msg("recognized")
 	req := controller.ParseIntent(text, callsign)
 	if req == nil {
+		if req = atcCtrl.UnaddressedEmergency(text, callsign, origin); req != nil {
+			log.Info().Str("text", text).Str("callsign", req.Callsign).Msg("emergency with no tower name from a known radio - answered")
+		}
+	}
+	if req == nil {
 		// Logged so a call to another field on this frequency, or a field name
 		// Whisper mangled past matching, shows up instead of silence.
 		log.Info().Str("text", text).Str("tower", callsign).Msg("not addressed to this tower — ignored")

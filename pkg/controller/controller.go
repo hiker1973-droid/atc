@@ -114,6 +114,7 @@ const (
 	RequestHungOrdnance             // "hung ordnance" / "hung store" — straight in, dearm after landing
 	RequestTouchdown                // "wheels down" / "touchdown" / "landed" — on the runway, not yet clear of it
 	RequestSoulsFuel                // "one soul on board, fuel state zero" — the answer to the emergency ack (emergency.go)
+	RequestSquawk                    // "request squawk" / "what squawk" - read the IFF roster code (squawk.go)
 )
 
 // ATCRequest is a parsed pilot transmission.
@@ -516,6 +517,13 @@ func (c *ATCController) HandleRequest(ctx context.Context, req *ATCRequest) {
 	// blank aircraft, so a departure's "clear active" read as a landing.
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	// "Senaki Tower, what squawk do you want me to get?" from a radio that has
+	// already given its callsign is that jet.
+	if req.Type == RequestSquawk && strings.TrimSpace(req.Callsign) == "" {
+		if seen, ok := c.originCallsigns[req.Origin]; ok && req.Origin != "" && time.Since(seen.at) < originMemory {
+			req.Callsign = seen.callsign
+		}
+	}
 	if strings.TrimSpace(req.Callsign) == "" {
 		log.Info().Str("text", req.Raw).Int("type", int(req.Type)).Msg("no callsign in call - not answered")
 		if c.resolveNoCallsign(ctx, req) {
@@ -726,6 +734,9 @@ func (c *ATCController) HandleRequest(ctx context.Context, req *ATCRequest) {
 
 	case RequestSoulsFuel:
 		response = c.emergencyDetails(req, ac)
+
+	case RequestSquawk:
+		response = c.squawkReply(req)
 
 	case RequestNegativeContact:
 		return // basic mode — not active
@@ -1479,7 +1490,7 @@ func ParseIntent(text string, towerCallsign string) *ATCRequest {
 	req.FlightSize, req.Wingmen, lower = parseFlight(lower, req.Callsign)
 	req.Option = parseOption(lower)
 	switch {
-	case containsAny(lower, "mayday", "pan pan", "pan-pan", "emergency"):
+	case containsAny(lower, "mayday", "pan pan", "pan-pan", "emergency") || isIFE(lower):
 		// Checked first: a mayday nearly always carries a position ("10 miles
 		// south", "turning base", "just airborne"), and any later case would
 		// otherwise answer it as a routine pattern call.
@@ -1491,6 +1502,8 @@ func ParseIntent(text string, towerCallsign string) *ATCRequest {
 		// Ahead of the position cases for the same reason as emergency.
 		// "ordinance" is how Whisper usually spells it.
 		req.Type = RequestHungOrdnance
+	case isSquawkRequest(lower):
+		req.Type = RequestSquawk
 	case containsWord(lower, "say again", "say your last", "repeat your last", "say last", "repeat last") &&
 		!containsWord(lower, "i say again"):
 		// "I say again" is the pilot repeating their own call, not asking for ours.
@@ -1855,7 +1868,10 @@ func trimTrailingTriggers(cs string) string {
 		// Whisper often inserts "mile" between the number and "dme"
 		"7 mile", "seven mile", "mile dme", "miles dme", "dme",
 		// emergencies
-		"mayday", "pan pan", "emergency",
+		"mayday", "pan pan", "emergency", "declare",
+		// squawk questions: "Senaki Tower, what squawk do you want me to get?"
+		"what squawk", "what's my squawk", "what is my squawk", "which squawk", "confirm squawk",
+		"request squawk", "requests squawk", "requesting squawk", "say squawk", "say my squawk",
 	}
 	lower := strings.ToLower(cs)
 	cut := len(cs)

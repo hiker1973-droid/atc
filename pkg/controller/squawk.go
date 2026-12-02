@@ -1,6 +1,10 @@
 package controller
 
-import "github.com/rs/zerolog/log"
+import (
+	"fmt"
+
+	"github.com/rs/zerolog/log"
+)
 
 // SquawkInfo is what the IFF roster (cmd/atc/iff_roster.go) knows about the
 // radio a call came from. Assigned "" = not on the roster (or no roster).
@@ -51,4 +55,25 @@ func (c *ATCController) emergencySquawk(req *ATCRequest) string {
 		}
 	}
 	return " " + c.composer.Squawk("7700")
+}
+
+// isSquawkRequest: the pilot is asking for their code (Day 2026-12-01 19:02,
+// Venom 200, twice answered "say again your request"). A taxi or startup call
+// that also mentions it keeps its own reply, which carries the code.
+func isSquawkRequest(lower string) bool {
+	return containsAny(lower, "request squawk", "requests squawk", "requesting squawk", "request a squawk",
+		"what squawk", "what's my squawk", "what is my squawk", "which squawk", "say squawk", "say my squawk",
+		"confirm squawk", "need a squawk", "squawk code") &&
+		!containsAny(lower, "taxi", "start")
+}
+
+// squawkReply reads the roster code, whether or not the jet is already on it.
+// Caller holds c.mu (HandleRequest).
+func (c *ATCController) squawkReply(req *ATCRequest) string {
+	if fn := c.squawkFn; fn != nil && req.Origin != "" {
+		if info := fn(req.Origin); info.Assigned != "" {
+			return fmt.Sprintf("%s, %s, %s", req.Callsign, c.airfieldCallsign, c.composer.Squawk(info.Assigned))
+		}
+	}
+	return fmt.Sprintf("%s, %s, no code assigned, squawk as briefed.", req.Callsign, c.airfieldCallsign)
 }

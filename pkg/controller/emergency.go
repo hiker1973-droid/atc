@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/vsfg7/atc/pkg/airfield"
 	"github.com/vsfg7/atc/pkg/state"
@@ -26,6 +27,36 @@ var (
 // runwayDigitWords turns "runway zero niner" into "runway 0 9" for runwayNamedRe.
 var runwayDigitWords = strings.NewReplacer("zero", "0", "niner", "9", "nine", "9", "one", "1", "two", "2",
 	"three", "3", "tree", "3", "four", "4", "five", "5", "fife", "5", "six", "6", "seven", "7", "eight", "8")
+
+// ifeRe: "IFE", "I.F.E.", and Whisper's "declare an ISE" (Day 2026-12-01
+// 20:03). "ise" only straight after "declare".
+var ifeRe = regexp.MustCompile(`\bife\b|\bi[ .-]f[ .-]e\b|\bdeclar(?:e|es|ed|ing)\s+(?:an?\s+)?ise\b`)
+
+func isIFE(lower string) bool { return ifeRe.MatchString(lower) }
+
+// UnaddressedEmergency takes an emergency call that left out the tower's name
+// ("2-0-0 is declaring an emergency, low fuel", Day 2026-12-01 20:02, ignored)
+// when this tower already knows the radio as an aircraft. nil otherwise.
+func (c *ATCController) UnaddressedEmergency(text, towerCallsign, origin string) *ATCRequest {
+	lower := strings.ToLower(text)
+	declared := isIFE(lower) || containsAny(lower, "mayday", "pan pan", "pan-pan") ||
+		(containsAny(lower, "declaring", "declare") && strings.Contains(lower, "emergency"))
+	if !declared || origin == "" || containsAny(lower, "not declar", "cancel", "no longer", "command", "marshal", "paddles") {
+		return nil
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	seen, ok := c.originCallsigns[origin]
+	if !ok || time.Since(seen.at) >= originMemory || c.airfieldState.Get(seen.callsign) == nil {
+		return nil
+	}
+	req := ParseIntent(towerCallsign+", "+text, towerCallsign)
+	if req == nil || req.Type != RequestEmergency {
+		return nil
+	}
+	req.Callsign, req.Raw, req.Origin = seen.callsign, text, origin
+	return req
+}
 
 // requestedRunway is the runway end a call names, as the field designates it
 // ("09"), or "" for none or one the field does not have.
