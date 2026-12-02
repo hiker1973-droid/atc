@@ -68,6 +68,29 @@ func TestChatterNamesAndLines(t *testing.T) {
 			}
 		}
 	}
+	if len(chatterExchanges) != 23 {
+		t.Errorf("%d exchanges, want 23", len(chatterExchanges))
+	}
+	said, calls := map[string]int{}, map[string]bool{}
+	for k, e := range chatterExchanges {
+		said[chatterFlightFor(k).name]++
+		if calls[e[0]] {
+			t.Errorf("repeated call %q", e[0])
+		}
+		calls[e[0]] = true
+	}
+	for _, f := range chatterFlights {
+		if said[f.name] < 3 {
+			t.Errorf("%s has only %d lines", f.name, said[f.name])
+		}
+	}
+	for last, i := -1, 0; i < 500; i++ {
+		k := pickChatter(last)
+		if last >= 0 && chatterFlightFor(k).name == chatterFlightFor(last).name {
+			t.Fatal("same flight twice running")
+		}
+		last = k
+	}
 	if isChatterCall("Raider 302 | Jedi") || isChatterCall("vSFG-7-Command") {
 		t.Error("a real client taken for a made-up flight")
 	}

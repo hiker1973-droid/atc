@@ -45,7 +45,9 @@ var chatterFlights = []chatterFlight{
 	{"Gypsy 5-1", "Gypsy five one", elLily},
 }
 
-// chatterExchanges: the flight's words and Command's, {cs} = the flight.
+// chatterExchanges: the flight's words and Command's, {cs} = the flight. Each
+// belongs to one flight (chatterFlightFor), so a line is rendered once, not
+// once per flight: all seven saying all of them costs seven times the credits.
 var chatterExchanges = [][2]string{
 	{"Command, {cs}, airborne, proceeding to station.", "{cs}, Command, copy, airborne."},
 	{"Command, {cs}, on station.", "{cs}, Command, copy, on station."},
@@ -55,6 +57,35 @@ var chatterExchanges = [][2]string{
 	{"Command, {cs}, operations normal.", "{cs}, Command, roger."},
 	{"Command, {cs}, holding as fragged.", "{cs}, Command, copy, holding."},
 	{"Command, {cs}, mission complete, request to switch tower.", "{cs}, Command, switch approved, good day."},
+	{"Command, {cs}, radio check on button three.", "{cs}, Command, loud and clear."},
+	{"Command, {cs}, checking in, two ship, as fragged.", "{cs}, Command, copy, two ship."},
+	{"Command, {cs}, departing the field, climbing.", "{cs}, Command, copy, report on station."},
+	{"Command, {cs}, level at assigned altitude.", "{cs}, Command, roger, level."},
+	{"Command, {cs}, proceeding to the tanker.", "{cs}, Command, copy, proceeding to tanker."},
+	{"Command, {cs}, established on the tanker track.", "{cs}, Command, copy, call when complete."},
+	{"Command, {cs}, fuel state is good, continuing.", "{cs}, Command, roger, continue."},
+	{"Command, {cs}, request ten more minutes on station.", "{cs}, Command, approved, ten minutes."},
+	{"Command, {cs}, words for us?", "{cs}, Command, negative, no change to your tasking."},
+	{"Command, {cs}, systems check complete, all green.", "{cs}, Command, copy, all green."},
+	{"Command, {cs}, weather at altitude is clear, good visibility.", "{cs}, Command, copy the weather, thanks."},
+	{"Command, {cs}, light chop in the climb, nothing significant.", "{cs}, Command, roger, light chop."},
+	{"Command, {cs}, rejoined, flight is complete.", "{cs}, Command, copy, flight complete."},
+	{"Command, {cs}, request to switch frequencies, back in five.", "{cs}, Command, approved, report back up."},
+	{"Command, {cs}, back on your frequency.", "{cs}, Command, welcome back."},
+}
+
+// chatterFlightFor is the flight that says exchange k.
+func chatterFlightFor(k int) chatterFlight { return chatterFlights[k%len(chatterFlights)] }
+
+// pickChatter is a random exchange from a flight other than the one that said
+// last (-1: none yet).
+func pickChatter(last int) int {
+	for {
+		k := rand.Intn(len(chatterExchanges))
+		if last < 0 || chatterFlightFor(k).name != chatterFlightFor(last).name {
+			return k
+		}
+	}
 }
 
 // isChatterCall is true for a made-up flight's SRS name ("Halo-1-1").
@@ -181,13 +212,9 @@ func runCommandChatter(ctx context.Context, apiKey string, freqMHz float64, chan
 			continue
 		}
 		wait = chatterMinGap + time.Duration(rand.Int63n(int64(chatterMaxGap-chatterMinGap)))
-		i := rand.Intn(len(chatterFlights))
-		if i == last {
-			i = (i + 1) % len(chatterFlights)
-		}
-		last = i
-		f := chatterFlights[i]
-		call, reply := chatterLines(f, chatterExchanges[rand.Intn(len(chatterExchanges))])
+		last = pickChatter(last)
+		f := chatterFlightFor(last)
+		call, reply := chatterLines(f, chatterExchanges[last])
 		callMP3, err := synthesizeSpeechKept(ctx, apiKey, call, chatterVoice(f))
 		if err != nil {
 			log.Warn().Err(err).Msg("Chatter TTS failed")
