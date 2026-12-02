@@ -1404,6 +1404,7 @@ func trimCallsignAtVerb(s string) string {
 		" current", " say", " what", " comm", " radio", " on station",
 		" under", " tension", " shooter",
 		" copy", " copies", " wilco", " roger", " proceeding",
+		" green", // "Deck pass 032 GreenJet" (Kola 2026-12-01): no comma before the request
 	}
 	lower := strings.ToLower(s)
 	cut := len(s)

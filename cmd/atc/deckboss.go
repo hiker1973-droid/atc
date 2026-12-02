@@ -31,7 +31,13 @@ var deckbossAddrPrefixes = []string{"deckboss", "deck boss", "duck boss", "duckb
 	"tac boss", "tacboss", "tack boss", "tackboss",
 	// Day 2026-10-20 18:31:39: "TechOps Raider 319 airborne." was answered
 	// "TechOps Raider 319 airborne., Deckboss, copy airborne".
-	"techops", "tech ops", "tech-ops"}
+	"techops", "tech ops", "tech-ops",
+	// Kola/Black Sea 2026-12-01 18:17-18:35: Raider 032 (Deaner) and Raider 035 (Griz)
+	// were ignored on green jet / under tension - "Deck pass 032 GreenJet",
+	// "TechPass Raider 032 green jet", "Deckbox, Raider 035, Greenjet" - while
+	// Raider 302 and 319 (heard as "Deck boss") were answered.
+	"deckbox", "deck box", "deck pass", "deckpass", "tech pass", "techpass",
+	"deck bus", "deckbus", "tech bus", "techbus"}
 
 // deckbossCallsign is the caller's callsign as Deckboss keys its cats.
 //
@@ -109,6 +115,7 @@ func deckbossLoop(ctx context.Context, srsAddr string, freqMHz float64, apiKey, 
 
 	transmit := func(text string) {
 		log.Info().Str("text", text).Msg("Deckboss TX")
+		noteOwnTX(freqMHz, text)
 		atomic.StoreInt64(txCooldown, time.Now().Add(estimateTTSDuration(text)).UnixNano())
 		mp3, err := speakWithSlowBRC(ctx, apiKey, text, deckbossVoice(deckVoice))
 		if err != nil {
@@ -240,6 +247,14 @@ func deckbossLoop(ctx context.Context, srsAddr string, freqMHz float64, apiKey, 
 				addressed = true
 				break
 			}
+		}
+
+		// A request whose address Whisper garbled past the prefix list: ask the
+		// pilot to repeat rather than sit in silence (Kola 2026-12-01).
+		if !addressed && deckbossGarbledRequest(lower) && !isOwnEcho(freqMHz, text) && deckbossSayAgainDue(time.Now()) {
+			log.Info().Str("text", text).Msg("Deckboss: garbled request - say again")
+			transmit("Deckboss, say again.")
+			return
 		}
 
 		switch {
