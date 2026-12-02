@@ -346,11 +346,11 @@ async function iffAdd() {
   iffMsg(`${d.result.updated ? 'Updated' : 'Added'} ${e.srsName}: squawk ${e.mode3}` +
     (d.result.overflow ? ' (squadron block full, given an overflow code)' : '') + '.' + iffSyncText(d.sync), true);
   $('iff-num').value = $('iff-pilot').value = $('iff-code').value = ''; $('iff-prov').checked = false;
-  async function iffSync() {
+  iffLoad();
+}
+async function iffSync() {
   const d = await iffPost({ op: 'sync' });
   if (d) iffMsg('Roster sent.' + iffSyncText(d.sync), true);
-}
-iffLoad();
 }
 async function iffRemove(pilot) {
   const d = await iffPost({ op: 'remove', pilot });
