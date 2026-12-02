@@ -355,6 +355,8 @@ func newRootCommand() *cobra.Command {
 		"Grit on the voice for live-person roles: acrusher mix plus a mild tanh soft clip (0 = off, 0-1). Not applied to ATIS")
 	f.Float64Var(&flagRadioTail, "radio-tail", 0.4,
 		"Extra squelch tail in seconds on live-person roles, added to the tier's own (0-1). Not applied to ATIS")
+	f.BoolVar(&flagCommandChatter, "command-chatter", false,
+		"Command: fake radio traffic from made-up flights while players are on (command_chatter.go)")
 	f.Float64Var(&flagOutputGainDB, "output-gain-db", 14,
 		"Gain in dB applied to every radio-effect TX after the noise mix — raises voice and hiss together (0 = the level before 2026-10-10)")
 	f.Float64Var(&flagTTSSpeed, "tts-speed", speedDeckboss,
@@ -884,6 +886,10 @@ func run(cmd *cobra.Command, args []string) error {
 		}
 		startTankers(ctx, apiKey, store)
 
+		if flagCommandChatter && !redSide() {
+			srsHost, srsPort, _ := net.SplitHostPort(flagSRSAddr)
+			go runCommandChatter(ctx, apiKey, cmdFreq, flagCommandName, commandVoice(flagCommandVoice), srsHost, srsPort, flagExternalAudio)
+		}
 		commandLoop(ctx, flagSRSAddr, cmdFreq, flagCommandName, apiKey, flagEAMPassword, flagCommandVoice, flagExternalAudio, tracker, store)
 		return nil
 	}
@@ -2894,7 +2900,11 @@ func prepareTX(inPath, callsign string) (string, func()) {
 		if commandStaticPath(callsign, installDir()) != "" {
 			fx.NoiseMul = commandStaticHissMul
 		}
-		filter = radioFilterFX(txIntensity(callsign), levelDB, flagOutputGainDB, fx)
+		tier, outGain := txIntensity(callsign), flagOutputGainDB
+		if isChatterCall(strings.ReplaceAll(callsign, " ", "-")) { // distant and rough
+			tier, outGain, fx.NoiseMul = "heavy", outGain-chatterQuieterDB, 1.5
+		}
+		filter = radioFilterFX(tier, levelDB, outGain, fx)
 	case math.Abs(levelDB) >= 0.5:
 		filter = levelFilter(levelDB)
 	default:
@@ -3013,8 +3023,11 @@ func concatMP3WithSilence(en, ar []byte, ffmpegPath string, silenceSec float64) 
 // ctx bounds the subprocess so a hung ExternalAudio.exe can't stall the TX queue.
 func transmitExternalAudioFile(ctx context.Context, mp3 []byte, freqMHz float64, callsign, srsHost, srsPort, exePath string) {
 	// Our receivers on this frequency ignore what they hear until playback
-	// has ended (tx_guard.go).
-	defer beginTX(freqMHz)()
+	// has ended (tx_guard.go). Not for the made-up traffic: a pilot keying
+	// over it must still be heard, and it is dropped by its SRS name.
+	if !isChatterCall(strings.ReplaceAll(callsign, " ", "-")) {
+		defer beginTX(freqMHz)()
+	}
 	if c, ok := readWinClip(mp3); ok {
 		transmitWinClip(ctx, c, freqMHz, callsign, srsPort, exePath)
 		return

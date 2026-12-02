@@ -355,6 +355,9 @@ func voiceNetLoop(ctx context.Context, srsAddr string, freqMHz float64, channelN
 					return
 				}
 				srsNames.note(line) // SRS client names: srs_names.go
+				if channelName == flagCommandName {
+					commandNet.note(line) // who is flying: command_chatter.go
+				}
 				if gciSRSBook != nil {
 					gciSRSBook.Note(line) // who is on the GCI frequency: gci.go
 				}
@@ -389,6 +392,10 @@ func voiceNetLoop(ctx context.Context, srsAddr string, freqMHz float64, channelN
 				for origin, tx := range transmissions {
 					silent := now.Sub(tx.lastPacket) > 400*time.Millisecond
 					tooLong := !tx.firstPacket.IsZero() && now.Sub(tx.firstPacket) > 20*time.Second
+					if silent && isChatterCall(srsNames.name(origin)) {
+						delete(transmissions, origin) // our own made-up traffic
+						continue
+					}
 					if (silent || tooLong) && len(tx.opusFrames) > 9 {
 						if rxMuted(&txCooldown, freqMHz) && !pilots.known(origin) {
 							delete(transmissions, origin)
@@ -460,6 +467,9 @@ func voiceNetLoop(ctx context.Context, srsAddr string, freqMHz float64, channelN
 					continue
 				}
 				origin := extractOriginFromUDP(udpBuf[:n])
+				if channelName == flagCommandName {
+					commandNet.noteAudio(srsNames.name(origin))
+				}
 				opusBytes := make([]byte, audioLen)
 				copy(opusBytes, udpBuf[6:6+audioLen])
 				if transmissions[origin] == nil {
