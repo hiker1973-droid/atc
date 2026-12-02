@@ -255,7 +255,7 @@ func newRootCommand() *cobra.Command {
 	// difference"). eleven_multilingual_v2 is the richer, 2x-cost model.
 	f.IntVar(&flagElevenStopAt, "elevenlabs-stop-at", 127000, "ElevenLabs credits used this billing period (the account's count) at which every role switches to OpenAI until the period resets; checked every 10 min (operator 2026-10-16: \"flip to open AI once we hit 127k\"; 0 = never)")
 	f.StringVar(&flagElevenLabsModel, "elevenlabs-model", elFlash, "ElevenLabs model (default Flash, half the credits of eleven_multilingual_v2)")
-	f.StringVar(&flagElevenCommandVoice, "elevenlabs-command-voice", elEryn, "ElevenLabs voice ID for Command (default library \"Eryn\", American woman; was Jodi until 2026-11-08, who stays the Departure voice)")
+	f.StringVar(&flagElevenCommandVoice, "elevenlabs-command-voice", elAlexandra, "ElevenLabs voice ID for Command (default library \"Alexandra\", American woman, since 2026-12-02; Jodi stays the Departure voice)")
 	f.StringVar(&flagElevenJTACVoice, "elevenlabs-jtac-voice", elAdam, "ElevenLabs voice ID for Hitman (default Adam, American; was Scotty)")
 	f.StringVar(&flagElevenTowerVoice, "elevenlabs-tower-voice", "",
 		"ElevenLabs voice ID for this tower, over the accent default (Lisa / Alice / George); Senaki uses round 13 senaki_6 for Tower, Ground and Traffic")
@@ -268,8 +268,8 @@ func newRootCommand() *cobra.Command {
 	f.StringVar(&flagElevenGroundVoice, "elevenlabs-ground-voice", "",
 		"ElevenLabs voice ID for the tower's Ground position (parking spots, taxi routes, at Senaki); \"\" = the tower's own voice (operator 2026-10-16: Ground, Tower and Traffic one voice)")
 	f.StringVar(&flagElevenMarshalVoice, "elevenlabs-marshal-voice", elDeckboss11, "ElevenLabs voice ID for Marshal (default Michael, operator 2026-11-22; was Rolando)")
-	f.StringVar(&flagElevenDeckbossVoice, "elevenlabs-deckboss-voice", elRoger,
-		"ElevenLabs voice ID for Deckboss (default Roger, operator 2026-11-22; every theatre)")
+	f.StringVar(&flagElevenDeckbossVoice, "elevenlabs-deckboss-voice", elChuck,
+		"ElevenLabs voice ID for Deckboss (default Chuck Miller, operator 2026-12-02; every theatre)")
 	f.StringVar(&flagJTACRadioIntensity, "jtac-radio-intensity", "field",
 		"Radio effect for the JTAC: light, medium, heavy, extreme, or field (a manpack FM set on the ground: narrow band, heavy hiss)")
 	f.BoolVar(&flagATISBroadcast, "atis-broadcast", false,

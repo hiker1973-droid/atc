@@ -114,7 +114,7 @@ var TowerStation = Station{Key: "tower", Label: "Tower", Owner: OwnerTower, Name
 // Defaults are atc.exe's own flag defaults, for a station whose bat line does
 // not name the flag. cmd/atc's TestRoleCatalogDefaults keeps them in step.
 var Defaults = map[string]string{
-	"command-freq": "0", "command-name": "vSFG-7-Command", "command-voice": "onyx", "elevenlabs-command-voice": "8tsLeAV5vPVuzCCvqbbU",
+	"command-freq": "0", "command-name": "vSFG-7-Command", "command-voice": "onyx", "elevenlabs-command-voice": "3dzJXoCYueSQiptQ6euE",
 	"overlord-name": "Overlord-Actual", "overlord-voice": "ash", "elevenlabs-overlord-voice": "d7KZ4gJXiEWKJV0PMsGG",
 	"jtac-freq": "0", "jtac-name": "Hitman-1-1", "jtac-voice": "ash", "elevenlabs-jtac-voice": "pNInz6obpgDQGcFmaJgB",
 	"jtac2-freq": "0", "jtac2-name": "Hitman-2-1", "jtac2-voice": "echo", "elevenlabs-jtac2-voice": "9JbYHzFp74No6NSJoI0w",
@@ -122,7 +122,7 @@ var Defaults = map[string]string{
 	"tanker2-freq": "0", "tanker2-name": "Texaco-3-1", "tanker2-voice": "verse", "elevenlabs-tanker2-voice": "nPczCjzI2devNBz1zQrb",
 	"gci-freq": "264", "gci-callsign": "Darkstar", "gci-voice": "shimmer", "elevenlabs-gci-voice": "vChnJZ1Cu89g2XXumPfT",
 	"marshal-freq": "0", "marshal-voice": "ballad", "elevenlabs-marshal-voice": "ljX1ZrXuDIIRVcmiVSyR",
-	"deckboss-freq": "0", "deckboss-voice": "shimmer", "elevenlabs-deckboss-voice": "CwhRBWXzGAHq8TQ4Fs17",
+	"deckboss-freq": "0", "deckboss-voice": "shimmer", "elevenlabs-deckboss-voice": "HIGUfNOdjuWQwwapnTRW",
 	"lso-freq": "128.3", "lso-name": "Paddles", "lso-voice": "ash", "elevenlabs-paddles-voice": "d7KZ4gJXiEWKJV0PMsGG",
 	"tts-voice": "nova", "elevenlabs-tower-voice": "", "tts-speed": "1.2",
 }

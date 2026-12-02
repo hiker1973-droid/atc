@@ -89,6 +89,10 @@ const (
 	elBrad = "d7KZ4gJXiEWKJV0PMsGG" // "Brad", American man, calm, commanding (Overlord Actual)
 	elRoger = "CwhRBWXzGAHq8TQ4Fs17" // "Roger" - Deckboss since 2026-11-22 (operator: "roger as Deckboss")
 	elEryn = "8tsLeAV5vPVuzCCvqbbU" // "Eryn - Confident Corporate Training American Female Voice" (library) - Command since 2026-11-08 (operator: "we need to change command to a female american", picked Eryn)
+	// Picked 2026-12-02 from a fresh audition (operator: "Alexandra for command
+	// and chuck miler for deckboss"). Eryn and Roger retired from those roles.
+	elAlexandra = "3dzJXoCYueSQiptQ6euE" // "Alexandra - Confident, Clear and Steady", American woman (Command)
+	elChuck     = "HIGUfNOdjuWQwwapnTRW" // "Chuck Miller - Deep, Raspy, American" (Deckboss)
 	elHank = "KvaCHcJoMXfOzwtsULOZ" // American man, 38, gruff, rugged, calm (Deckboss until 2026-10-15)
 )
 
