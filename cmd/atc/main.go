@@ -2890,7 +2890,11 @@ func prepareTX(inPath, callsign string) (string, func()) {
 	var filter string
 	switch {
 	case flagRadioEffect:
-		filter = radioFilterFX(txIntensity(callsign), levelDB, flagOutputGainDB, txFX(callsign))
+		fx := txFX(callsign)
+		if commandStaticPath(callsign, installDir()) != "" {
+			fx.NoiseMul = commandStaticHissMul
+		}
+		filter = radioFilterFX(txIntensity(callsign), levelDB, flagOutputGainDB, fx)
 	case math.Abs(levelDB) >= 0.5:
 		filter = levelFilter(levelDB)
 	default:
@@ -2902,7 +2906,11 @@ func prepareTX(inPath, callsign string) (string, func()) {
 		log.Warn().Err(err).Str("callsign", callsign).Msg("TX audio processing failed — using clean audio")
 		return inPath, func() {}
 	}
-	return outPath, func() { os.Remove(outPath) }
+	cleanup := func() { os.Remove(outPath) }
+	if flagRadioEffect {
+		return addCommandStatic(outPath, callsign, cleanup)
+	}
+	return outPath, cleanup
 }
 
 // concatMP3WithSilence re-encodes two MP3 byte slices into a single MP3 with

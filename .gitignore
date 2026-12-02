@@ -63,3 +63,6 @@ start_added_*.bat
 # vSFG-7 IFF roster: per rig, edited from the launcher Pilots page and synced across the fleet
 vsfg7-iff-roster.json
 vsfg7-iff-roster.json.tmp
+
+# Command's background static: local recording, licence unknown, never commit
+command_static.ogg
