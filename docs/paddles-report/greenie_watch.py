@@ -32,6 +32,7 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 RIGS = [("Day", "192.168.1.220"), ("Night", "192.168.1.221"), ("Foothold", "192.168.1.222")]
 POLL_S = 15
+CARD_S = 60  # refresh again this long after a new pass: the held wave-off / bolter card (pass_cards.HOLD_S)
 MARSHAL_S = 10 * 60 + 30  # post a Marshal card this long after a pass (marshal_card.py SETTLE is 10 min after hand-off)
 QUIET_S = 20 * 60 + 30  # a recovery is over when no pass has come for this long
 WEEK_FILE = os.path.join(os.path.expanduser("~"), "readback-greenie-weekly.json")
@@ -100,6 +101,7 @@ def weekly_due(now):
 def main():
     seen, field_seen = {}, {}
     last_pass, pending = 0.0, False
+    card_due = []  # when each held wave-off / bolter card can post
     last_hour = ""
     day = dt.date.today().isoformat()
     while True:
@@ -121,10 +123,17 @@ def main():
             except (subprocess.SubprocessError, OSError):
                 pass
             last_pass, pending = time.time(), True
+            card_due.append(last_pass + CARD_S)
+        if card_due and time.time() >= card_due[0]:
+            card_due = [t for t in card_due if t > time.time()]
+            try:
+                refresh()  # post the wave-off / bolter cards whose hold (pass_cards.held) is over
+            except (subprocess.SubprocessError, OSError):
+                pass
         if pending and time.time() - last_pass >= MARSHAL_S:
             # (the recovery summary post to the Trap house was dropped 2026-11-06, operator: not needed)
             try:
-                refresh()  # the wave-off / bolter cards held for DCS to name the pilot (pass_cards.held) post now
+                refresh()  # once more when the recovery is quiet: picks up a pilot name DCS has corrected
             except (subprocess.SubprocessError, OSError):
                 pass
             run("marshal_card.py", "--post-new")  # a Marshal card for each finished approach

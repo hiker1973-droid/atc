@@ -163,7 +163,8 @@ def load_passes(end):
                            "outcome": "wave off" if r[4].upper().startswith("WO") else "bolter" if r[4] == "B" else "trap",
                            "grade": r[4], "wire": int(r[3]) if r[3] else None,
                            "case3": r[5].upper() in ("III", "3"), "comments": r[6], "manual": True})
-    # LSO corrections: readback-grade-overrides.csv (date, callsign, wire, grade, note).
+    # LSO corrections: readback-grade-overrides.csv (date, callsign, wire, grade, note[, new wire[, time HH:MM]]).
+    # A new wire on a bolter / wave-off makes it a trap; the time picks one pass out of several that day.
     if os.path.exists(OVERRIDES_FILE):
         for r in csv.reader(open(OVERRIDES_FILE, encoding="utf-8-sig", newline="")):
             r = [x.strip() for x in r] + ["", "", "", "", ""]
@@ -171,10 +172,12 @@ def load_passes(end):
                 continue
             for p in passes:
                 if (p["t"].date().isoformat() == r[0] and p["callsign"].lower() == r[1].lower()
-                        and str(p.get("wire") or "") == r[2]):
+                        and str(p.get("wire") or "") == r[2]
+                        and (not r[6] or p["t"].strftime("%H:%M") == r[6])):
                     p["grade"] = r[3]
                     if r[5].isdigit():  # optional 6th column: the wire DCS gave, when ours was an estimate
                         p["wire"] = int(r[5])
+                        p["outcome"] = "trap"  # a wire means it was caught
     # Case corrections: readback-case-overrides.csv (date, callsign, case, note) for every pass that pilot made that day.
     if os.path.exists(CASE_FILE):
         for r in csv.reader(open(CASE_FILE, encoding="utf-8-sig", newline="")):
