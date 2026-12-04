@@ -28,8 +28,8 @@ import pymupdf
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
-VER = "v4.1"
-DATE = "29 NOV 2026"          # change together with VER
+VER = "v4.2"
+DATE = "4 DEC 2026"          # change together with VER
 OUT_NAME = "vSFG7_ATC_Phraseology_%s.pdf" % VER
 DESKTOP_COPY = r"C:\Users\afhin\OneDrive\Desktop\SKYEYE ATC Dev\Documentation"
 # vSFG-7 patch (operator 2026-10-22: "use this logo and update anything we have future").
@@ -167,8 +167,9 @@ MARSHAL = [
     ("Inbound 10 nm", "see you at ten", "Visual at ten, say state", "see_you_at_ten"),
     ("Fuel state", "state 5.2", "Copy state; under 2.0 expedite", "state"),
     ("Established", "established angels 2  /  overhead", "Your signal is Charlie, current BRC - or hold", "established"),
-    ("Commencing", "commencing", "Switch to LSO, call three mile initial", "commencing"),
-    ("Push time (Case III)", "request push time", "Expected approach time MM (a new one if yours has passed)", "push_time"),
+    ("Commencing", "commencing", "Case I: switch to LSO, call three mile initial. Case II: descend to platform, report see you at ten", "commencing"),
+    ("Negative visual (Case II)", "negative visual  /  clara ship", "Turn to final bearing, 1,200, dirty up, fly bullseye; Paddles at three miles", "no_visual"),
+    ("Push time (Case II/III)", "request push time", "Expected approach time MM (a new one if yours has passed)", "push_time"),
     ("Platform (Case III)", "platform", "Final bearing NNN; at three miles Marshal hands you to Paddles", "platform"),
     ("Needles (Case III)", "needles up and left  /  negative needles", "Concur, fly mode two  /  roger negative needles, fly bullseye", "needles"),
     ("Coupled (Case III)", "coupled  /  command control", "Roger coupled  /  roger command control", "coupled"),
@@ -675,7 +676,13 @@ def build():
                             "report see me at ten."),
                 ("Pilot", "Marshal, Raider 1-1, established angels two."),
                 ("Marshal", "Raider 1-1, Union Marshal, your signal is Charlie, current BRC two, seven, five.")])
-    d.callout("Case III (night, or ceiling under 1,500 ft / visibility under 3 nm)", [
+    d.callout("Case II (day, ceiling 1,000 to 2,999 ft and visibility 5 nm or more)", [
+        "Marking moms gets a holding fix astern and a push time: marshal on the NNN radial (BRC + 180), DD DME, angels N. "
+        "The stack starts at angels 6; the DME is angels + 15. No Charlie.",
+        "Commencing: descend to platform 5,000, report see you at ten. \"See you at ten\": report three mile initial. "
+        "At the initial Marshal sends you to Paddles and you fly the Case I pattern.",
+        "\"Negative visual\" or \"clara ship\": your jet alone is taken down the final bearing as in Case III."])
+    d.callout("Case III (night, or ceiling under 1,000 ft / visibility under 5 nm)", [
         "Marking moms gets a holding fix and a push time: marshal on the NNN, DD DME, angels N, expected approach time is MM. "
         "The stack starts at angels 6; the DME is angels + 15 (angels 6 at 21 DME).",
         "Commencing: descend to platform 5,000, final bearing NNN. Call \"platform\" passing 5,000 ft. "

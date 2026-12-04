@@ -184,6 +184,15 @@ func trackCase3Approach(callsign, say string, now time.Time) {
 	case3Approach.Unlock()
 }
 
+// case3DirtySaid marks "dirty up" as already given to a tracked jet.
+func case3DirtySaid(callsign string) {
+	case3Approach.Lock()
+	defer case3Approach.Unlock()
+	if j := case3Approach.jets[callsign]; j != nil {
+		j.dirtySaid = true
+	}
+}
+
 // case3CalledPattern puts a jet that called "bolter", "wave off" or "abeam"
 // into the bolter pattern, watching it if it was not; astern is the true
 // bearing of final from the ship (-1 unknown). told: the bolter pattern was

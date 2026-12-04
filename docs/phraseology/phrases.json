@@ -727,6 +727,18 @@
  },
  {
   "role": "marshal",
+  "say": "Marshal, Raider 1-1, negative visual.",
+  "tower": "",
+  "want": "no_visual"
+ },
+ {
+  "role": "marshal",
+  "say": "Marshal, Raider 1-1, clara ship.",
+  "tower": "",
+  "want": "no_visual"
+ },
+ {
+  "role": "marshal",
   "say": "Marshal, Raider 1-1, request push time.",
   "tower": "",
   "want": "push_time"

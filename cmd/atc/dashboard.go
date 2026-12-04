@@ -89,6 +89,7 @@ type TowerStatus struct {
 	WindDir      float64  `json:"windDir"`
 	WindKts      float64  `json:"windKts"`
 	IsNight      bool     `json:"isNight"`
+	StraightIn   []string `json:"straightIn,omitempty"` // Case II jets converted to the Case III final
 }
 
 type PatternAircraft struct {
@@ -272,6 +273,7 @@ func (ds *dashboardServer) handleStatus(w http.ResponseWriter, r *http.Request) 
 		WindDir:          s.WindFromMag,
 		WindKts:          s.WindKts,
 		IsNight:          isNight,
+		StraightIn:       straightInJets(time.Now()),
 	}
 
 	// Pattern aircraft from Tacview

@@ -1,18 +1,17 @@
 <!--
-Release post for vSFG-7_SkyEye_ATC_Comms_v1.47.pdf + Phraseology Reference v3.7 + Case III Comms flow sheet (22 NOV 2026):
-Case III approach calls, shared Case I stack (origin/main 6d6caf2). NOT deployed to the rigs yet; not heard over SRS.
-Operator 2026-11-22: do not tag VMFA 225 or 421st FS. The v1.46 carrier recovery post is in git history.
-Paste everything below the line into Discord, then attach the PDFs.
+Release post for vSFG-7_SkyEye_ATC_Comms_v1.52.pdf (4 DEC 2026): Case II recovery. Not heard over SRS at post time.
+Do not tag VMFA 225 or 421st FS. Earlier posts are in git history.
+Paste everything below the line into Discord, then attach the PDF.
 -->
 ---
-**AI ATC updates**
+**AI ATC: Case II is in**
 
-• **8 miles**: *"final radar contact, eight miles, dirty up, fly bullseye"*
-• **6 miles** (new): *"ACLS lock on, six miles, say needles"* - tell Marshal what your needles are doing
-• **Needles** get *"concur, fly mode two"*
-• **3 miles**: *"approaching glide path, contact Paddles, call the ball"* - switch to Paddles 128.3 and make the ball call at 3/4
-• **Bolter pattern**: after "abeam" Marshal says *"turn final, final bearing ..., intercept needles"*
-• **Case I stack**: up to four flights can hold at the same angels, as in the CQ deck
-• **Paddles grades**: wave-off is 2 points, and a bolter from a no-grade pass is **--B**
+Day recoveries with a ceiling of **1,000 - 2,999 ft** and **5 nm** or more are now flown as Case II:
+• Marking moms: hold **behind the ship** (BRC + 180), angels 6 and up, DME = angels + 15, with an approach time
+• **Commencing** at your time: descend to platform, then *"Marshal, ... see you at ten"*
+• Marshal: *"report three mile initial"*, then Paddles and the normal Case I pattern
+• Can't see the ship? *"Marshal, ... negative visual"* (or *"clara ship"*) and your jet goes straight in like Case III
 
-**Attached:** Comms Packet v1.47 (cards 6, 9), Phraseology Reference v3.7, Case III Comms flow sheet.
+**Case III** is now ceiling under 1,000 ft, vis under 5 nm, or night.
+
+Comms Packet **v1.52** attached, Case II is **card 9A**. New and not flown yet, so tell us what sounds wrong.

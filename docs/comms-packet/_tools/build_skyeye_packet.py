@@ -191,8 +191,8 @@ CARDS = os.path.join(CACHE, "cards")      # kneeboard renders, only used to feed
 LOGO = os.path.join(os.path.dirname(PACKET), "vsfg7_patch.png")
 NK.set_logo(LOGO, "circle")
 
-VER = "v1.51"
-DATE = "1 DEC 2026"   # release date of VER - change it together with VER
+VER = "v1.52"
+DATE = "4 DEC 2026"   # release date of VER - change it together with VER
 STAMP = "%s  ·  %s" % (VER, DATE)
 
 EYE_ALL = "vSFG-7  ·  SKYEYE ATC  ·  HORNET + VIPER"
@@ -242,9 +242,11 @@ GCI_BS = (_CAU["gci_name"], "%.3f" % _CAU["gci"])     # Darkstar 264.000
 GCI_SY = (_SYR["gci_name"], "%.3f" % _SYR["gci"])     # Overlord 266.000
 
 
-def card(title_plain, title_gold, sublines, n, eyebrow=EYE_ALL):
+def card(title_plain, title_gold, sublines, n, eyebrow=EYE_ALL, label=None):
     c = NK.new_card(eyebrow, title_plain, title_gold, sublines, (n, TOTAL))
-    c.footer("vSFG-7  ·  SKYEYE ATC  ·  %s" % STAMP, "CARD %d / %d" % (n, TOTAL))
+    if label:
+        c.rec["counter"] = "%s / %d" % (label, TOTAL)
+    c.footer("vSFG-7  ·  SKYEYE ATC  ·  %s" % STAMP, "CARD %s / %d" % (label or n, TOTAL))
     return c
 
 
@@ -389,7 +391,7 @@ def c05_marshal_case1():
     c = card("MARSHAL  ", "CASE I", ["Carrier stack  ·  306.300  ·  every theatre",
                                     "Lead every call with \"Marshal,\" - or it is ignored."],
              5, EYE_CVN)
-    NK.band(c, "THE RECOVERY", "Case I and Case II use these calls")
+    NK.band(c, "THE RECOVERY", "Case I  ·  Case II is card 9A")
     NK.steps(c, [
         ("MARKING MOMS", "Marshal, Raider 1, marking moms, 30 DME,"),
         ("", "angels 12, state 6.5."),
@@ -438,8 +440,8 @@ def c06_marshal_case3():
     NK.band(c, "WHICH CASE", "decided by SkyEye")
     c.kv([
         ("Night (local 1800 - 0600)", "CASE III"),
-        ("Ceiling under 1,500 ft  or  vis under 3 nm", "CASE III"),
-        ("Ceiling under 3,000 ft  or  vis under 5 nm", "CASE II"),
+        ("Ceiling under 1,000 ft  or  vis under 5 nm", "CASE III"),
+        ("Ceiling 1,000 to 2,999 ft, vis 5 nm or more", "CASE II  (card 9A)"),
         ("Otherwise", "CASE I"),
     ])
     c.bullets([[("If the case changes while you are inbound,", True),
@@ -496,7 +498,7 @@ def c07_marshal_calls_inbound():
         ("NO RADAR", "Raider 1, Union Marshal, copy check-in, go ahead with"),
         ("", "marking mom's and state."),
     ], split=150)
-    NK.band(c, "MARKING MOMS", "Case I and Case II")
+    NK.band(c, "MARKING MOMS", "Case I  ·  Case II is card 9A")
     NK.steps(c, [
         ("YOU", "Marshal, Raider 1, marking moms 340 for 30,"),
         ("", "angels 12, state 6.5."),
@@ -535,7 +537,7 @@ def c07_marshal_calls_inbound():
 
 def c08_marshal_calls_stack():
     c = card("MARSHAL ", "CALLS 2", ["Word for word  ·  inbound to the trap, and the departure",
-                                     "Case I and Case II. Example as card 7."], 8, EYE_CVN)
+                                     "Case I. Example as card 7."], 8, EYE_CVN)
     NK.band(c, "INBOUND", "in order")
     NK.steps(c, [
         ("YOU", "Marshal, Raider 1, 20 DME."),
@@ -632,6 +634,48 @@ def c09_marshal_calls_case3():
     ])
     NK.subtle(c, MSH_NOTE)
     return save(c, "09_marshal_calls_case3.jpg")
+
+
+def c09a_marshal_case2():
+    c = card("MARSHAL ", "CASE II", ["Day  ·  ceiling 1,000 - 2,999 ft, vis 5 nm or more",
+                                     "Example: BRC 275, ceiling 2,000, approach time 15."],
+             9, EYE_CVN, label="9A")
+    NK.band(c, "THE IDEA", "down on instruments, land like Case I")
+    c.bullets([
+        [("Hold behind the ship:", True),
+         ("radial = BRC + 180, angels 6 and up, DME = angels + 15, one per altitude. "
+          "Approach times ten minutes apart. No Charlie.", False)],
+    ])
+    NK.band(c, "THE CALLS", "in order")
+    NK.steps(c, [
+        ("YOU", "Marshal, Raider 1, marking moms 340 for 30,"),
+        ("", "angels 12, state 6.5."),
+        ("MARSHAL", "Case Two recovery, mother's weather, BRC, altimeter,"),
+        ("", "marshal on the zero niner five radial, two one DME,"),
+        ("", "angels six, expected approach time is one five,"),
+        ("", "report established."),
+        ("YOU", "Marshal, Raider 1, established angels six."),
+        ("MARSHAL", "Confirms the radial, DME and approach time."),
+        ("YOU", "Marshal, Raider 1, commencing, state 5.5."),
+        ("MARSHAL", "copy commencing, radar contact, state 5.5, descend to"),
+        ("", "platform five thousand, BRC two, seven, five,"),
+        ("", "report see you at ten."),
+        ("YOU", "Marshal, Raider 1, platform.   (5,000 ft)"),
+        ("YOU", "Marshal, Raider 1, see you at ten."),
+        ("MARSHAL", "roger see you, report three mile initial."),
+        ("YOU", "Marshal, Raider 1, three mile initial."),
+        ("MARSHAL", "contact paddles, good luck.  Then Case I (card 10)."),
+    ], split=150)
+    NK.band(c, "CAN'T SEE THE SHIP", "just your jet goes straight in")
+    NK.steps(c, [
+        ("YOU", "Marshal, Raider 1, negative visual.  (or clara ship)"),
+        ("MARSHAL", "roger negative visual, turn to final bearing"),
+        ("", "two six six, one thousand two hundred, dirty up,"),
+        ("", "fly bullseye, expect paddles at three miles."),
+        ("THEN", "As Case III: 6 miles needles, 3 miles Paddles."),
+    ], split=150)
+    NK.subtle(c, "Say \"Marshal\" on see you at ten and negative visual.")
+    return save(c, "09a_marshal_case2.jpg")
 
 
 # --------------------------------------------- Paddles, the LSO (pkg/lso, cmd/atc/lso.go)
@@ -1424,7 +1468,7 @@ def c19_trouble():
 
 CARD_FUNCS = [c01_how, c02_freqs, c03_deckboss_flow, c04_deckboss_calls, c05_marshal_case1,
               c06_marshal_case3, c07_marshal_calls_inbound, c08_marshal_calls_stack,
-              c09_marshal_calls_case3, c10_paddles, c10_departure, c11_command, c12_jtac_flow,
+              c09_marshal_calls_case3, c09a_marshal_case2, c10_paddles, c10_departure, c11_command, c12_jtac_flow,
               c13_jtac_checks, c14_range_areas, c15_overlord, c16_texaco, c16_shell, c17_gci, c17_gci_calls, c17_combat, c12_sortie, c13_towers,
               c14_tower_radios, c15_syria_towers, c16_tower_departure, c17_tower_arrival,
               c18_tower_calls, c18_multiship, c19_trouble]
@@ -1432,7 +1476,7 @@ CARD_FUNCS = [c01_how, c02_freqs, c03_deckboss_flow, c04_deckboss_calls, c05_mar
 
 def main():
     os.makedirs(CARDS, exist_ok=True)
-    assert len(CARD_FUNCS) == TOTAL
+    assert len(CARD_FUNCS) == TOTAL + 1  # card 9A rides between 9 and 10
     pages = [f() for f in CARD_FUNCS]
     out = os.path.join(PACKET, "vSFG-7_SkyEye_ATC_Comms_%s.pdf" % VER)
     # Older versions live in git history (the packet moved into SkyeyeATC/docs on
@@ -1557,7 +1601,7 @@ def kb_towers(th, ch):
 # "card 21" still means card 21. The Hornet gets Texaco (baskets), the Viper Shell (boom).
 CARRIER_CARDS = [c03_deckboss_flow, c04_deckboss_calls, c05_marshal_case1, c06_marshal_case3,
                  c07_marshal_calls_inbound, c08_marshal_calls_stack, c09_marshal_calls_case3,
-                 c10_paddles, c10_departure, c12_sortie]
+                 c09a_marshal_case2, c10_paddles, c10_departure, c12_sortie]
 JET_DECKS = {
     "FA-18C_hornet": [kb_freqs if f is c02_freqs else f for f in CARD_FUNCS if f is not c16_shell],
     "F-16C_50": [kb_freqs_viper if f is c02_freqs else f for f in CARD_FUNCS

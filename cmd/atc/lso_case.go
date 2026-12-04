@@ -29,6 +29,7 @@ type lsoStatus struct {
 	ICAO                                        string
 	CeilingFt, VisNm, WindDir, WindKts, AltInHg float64
 	IsNight                                     bool
+	StraightIn                                  []string // Case II jets Marshal took straight in
 }
 
 type lsoCaseSource struct {
@@ -45,6 +46,13 @@ func (s *lsoCaseSource) get() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.val
+}
+
+// straightIn: Marshal took this Case II jet down the Case III final.
+func (s *lsoCaseSource) straightIn(callsign string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return matchesJet(callsign, s.info.StraightIn)
 }
 
 // context is the weather and field at the last poll, for the pass card's text (nil until the first answer).
@@ -106,6 +114,7 @@ func marshalStatus(addr string) (lsoStatus, bool) {
 			WindDir       float64 `json:"windDir"`
 			WindKts       float64 `json:"windKts"`
 			IsNight       bool    `json:"isNight"`
+			StraightIn    []string `json:"straightIn"`
 		} `json:"tower"`
 	}
 	if json.NewDecoder(resp.Body).Decode(&data) != nil || data.Tower.RecoveryCase < 1 || data.Tower.RecoveryCase > 3 {
@@ -113,7 +122,7 @@ func marshalStatus(addr string) (lsoStatus, bool) {
 	}
 	t := data.Tower
 	return lsoStatus{Case: t.RecoveryCase, ICAO: t.ICAO, CeilingFt: t.CeilingFt, VisNm: t.VisibNm, WindDir: t.WindDir,
-		WindKts: t.WindKts, AltInHg: t.AltimeterInHg, IsNight: t.IsNight}, true
+		WindKts: t.WindKts, AltInHg: t.AltimeterInHg, IsNight: t.IsNight, StraightIn: t.StraightIn}, true
 }
 
 // marshalRecoveryCase is just the case (0 = not known).

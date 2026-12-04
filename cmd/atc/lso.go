@@ -212,6 +212,7 @@ func runLSO(ctx context.Context, apiKey string) {
 	feed := newLSOFeed(p, say)
 	caseSrc := &lsoCaseSource{marshal: flagLSOMarshalDash}
 	feed.tr.Case = caseSrc.get
+	feed.tr.StraightIn = caseSrc.straightIn
 	feed.context = caseSrc.context
 	go caseSrc.run(ctx)
 	// The foul-deck wave-off carries his callsign, so render it as his pass
@@ -420,6 +421,9 @@ func (f *lsoFeed) heard(text string) (string, string) {
 		caseNow := 0
 		if f.tr.Case != nil {
 			caseNow = f.tr.Case()
+		}
+		if f.tr.StraightIn != nil && f.tr.StraightIn(cs) {
+			caseNow = 3
 		}
 		f.unlock()
 		if caseNow != 3 && lsoInitialRe.MatchString(text) {

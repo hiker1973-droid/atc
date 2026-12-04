@@ -81,7 +81,7 @@ func watchCharlie(ctx context.Context, stack *state.MarshalStack, comp *composer
 			return
 		case <-tk.C:
 		}
-		if atcCtrl.GetRecoveryCase() == state.CaseThree || !atcCtrl.IsDeckClear() {
+		if instrumentStack(atcCtrl.GetRecoveryCase()) || !atcCtrl.IsDeckClear() {
 			continue
 		}
 		now := time.Now()

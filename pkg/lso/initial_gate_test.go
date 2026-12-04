@@ -55,3 +55,16 @@ func TestDownwindOpensTheGroove(t *testing.T) {
 		t.Error("after break and abeam the groove should be open")
 	}
 }
+
+// A Case II jet that never saw the ship flies straight in like Case III.
+func TestCaseIIStraightInIsTracked(t *testing.T) {
+	tr := NewTracker(NimitzParams())
+	tr.Case = func() int { return 2 }
+	tr.StraightIn = func(cs string) bool { return cs == "Raider 319" }
+	if got := tr.caseFor("Raider 319"); got != 3 {
+		t.Errorf("converted jet case %d, want 3", got)
+	}
+	if got := tr.caseFor("Raider 302"); got != 2 {
+		t.Errorf("other jet case %d, want 2", got)
+	}
+}

@@ -211,6 +211,8 @@ const (
 	// (marshal_case3.go).
 	marshalBolter
 	marshalAbeam
+	// marshalNoVisual is a Case II jet that cannot see the ship (marshal_case2.go).
+	marshalNoVisual
 )
 
 // pushTimeRequestRe is a request for the Case III approach time. A readback
@@ -307,6 +309,8 @@ func classifyMarshalCall(lower string, fuelState float64) marshalIntent {
 		"what's brc", "what is brc", "say bearing", "say mother's heading", "mother's heading", "mothers heading",
 		"say heading of mother", "base recovery course"):
 		return marshalBRCRequest
+	case containsAny(lower, noVisualCalls...):
+		return marshalNoVisual
 	case containsAny(lower, "marking mom", "marking moms", "marking mum", "marking bomb", "marking bombs", "mark your mom", "mark your mum",
 		// DCS3 2026-10-15 14:53:37: "marker mom's 300 for 27" got only "state 7.6, copy".
 		"marker mom", "marker mum", "marker bomb"):
@@ -407,19 +411,19 @@ func marshalZoneName() string {
 }
 
 // marshalPerAltitude is how many stack entries may share an altitude: the CQ
-// Case I deck allows up to 4 flights at one angels; Case 3 stacks are 1,000 ft
-// apart, one jet each.
+// Case I deck allows up to 4 flights at one angels; Case II and III stacks are
+// 1,000 ft apart, one slot each.
 func marshalPerAltitude(c state.RecoveryCase) int {
-	if c == state.CaseThree {
+	if instrumentStack(c) {
 		return 1
 	}
 	return 4
 }
 
 // marshalAngelsBand is the stack's altitude band for the recovery case:
-// angels 2-9 overhead in Case 1 and 2, angels 6 and up in Case 3.
+// angels 2-9 overhead in Case 1, angels 6 and up in Case 2 and 3.
 func marshalAngelsBand(c state.RecoveryCase) (lo, hi int) {
-	if c == state.CaseThree {
+	if instrumentStack(c) {
 		return marshalCase3MinAngels, marshalCase3MaxAngels
 	}
 	return marshalMinAngels, marshalMaxAngels
@@ -814,6 +818,7 @@ func handleMarshalCall(text, callsign string, stack *state.MarshalStack, comp *c
 		transmit(comp.MarshalSayBRC(say, brc))
 
 	case marshalMarkingMom:
+		clearStraightIn(callsign)
 		pos, _ := stack.Enqueue(callsign, fuelState)
 		// "Raider 302 holding hands with 032, marking mom's ...": one slot for
 		// the section (operator 2026-10-20).
@@ -844,23 +849,24 @@ func handleMarshalCall(text, callsign string, stack *state.MarshalStack, comp *c
 		if len(all) > 1 {
 			stackInfo = fmt.Sprintf(" Stack has %d aircraft.", len(all))
 		}
-		if recCase == state.CaseThree {
-			// Case 3: assign holding radial (reciprocal of BRC) and an EAT
+		if instrumentStack(recCase) {
+			// Case 2 and 3: assign holding radial (reciprocal of BRC) and an EAT
 			// keyed off stack position. If BRC unknown (carrier off scope)
 			// fall back to radial 0 — composer still spells it, and the
 			// BRC clause is omitted in the response.
 			// The marshal radial is the final bearing's reciprocal (the
 			// squadron's DimOn card 26: "FB + 180"), not the BRC's - 9 degrees
 			// apart on the angled deck.
-			radial := 0
-			if brc >= 0 {
-				radial = (int(math.Round(brc)) - marshalFinalBearingOffset + 180 + 360) % 360
-			}
+			radial := marshalRadial(recCase, brc)
 			eat := case3EAT(stack, callsign, time.Now().Add(time.Duration(marshalCase3LeadTimeMin+(pos-1)*marshalCase3IntervalMin)*time.Minute))
 			stack.SetAssignedRadial(callsign, radial)
 			stack.SetEAT(callsign, eat)
-			log.Info().Str("callsign", callsign).Int("position", pos).Int("stackAngels", stackAngels).Int("radial", radial).Time("eat", eat).Float64("brcMag", brc).Float64("ceiling", ceilingFt).Float64("vis", visNm).Bool("radarFound", rFound).Str("case", caseLabel).Int("fixAngels", rAng).Int("fixDistNm", rDist).Int("fixBearingMag", rBrg).Bool("fixFound", rFound).Float64("carrierLat", cLat).Float64("carrierLon", cLon).Msg("Marshal: Case 3 aircraft checking in")
-			transmit(comp.MarshalMarkingMomCase3(say, stackAngels, radial, eat.Minute(), altimeter, ceilingFt, visNm, brc, rAng, rDist, rBrg, rFound) + stackInfo)
+			log.Info().Str("callsign", callsign).Int("position", pos).Int("stackAngels", stackAngels).Int("radial", radial).Time("eat", eat).Float64("brcMag", brc).Float64("ceiling", ceilingFt).Float64("vis", visNm).Bool("radarFound", rFound).Str("case", caseLabel).Int("fixAngels", rAng).Int("fixDistNm", rDist).Int("fixBearingMag", rBrg).Bool("fixFound", rFound).Float64("carrierLat", cLat).Float64("carrierLon", cLon).Msg("Marshal: aircraft checking in to the stack astern")
+			clearance := comp.MarshalMarkingMomCase3
+			if recCase == state.CaseTwo {
+				clearance = comp.MarshalMarkingMomCase2
+			}
+			transmit(clearance(say, stackAngels, radial, eat.Minute(), altimeter, ceilingFt, visNm, brc, rAng, rDist, rBrg, rFound) + stackInfo)
 		} else {
 			log.Info().Str("callsign", callsign).Int("position", pos).Int("stackAngels", stackAngels).Ints("reserved", reserved).Float64("brcMag", brc).Float64("ceiling", ceilingFt).Float64("vis", visNm).Bool("radarFound", rFound).Int("radarAngels", rAng).Int("radarDistNm", rDist).Int("radarBearingMag", rBrg).Str("case", caseLabel).Float64("carrierLat", cLat).Float64("carrierLon", cLon).Msg("Marshal: aircraft checking in")
 			transmit(comp.MarshalMarkingMom(say, pos, stackAngels, altimeter, ceilingFt, visNm, brc, rAng, rDist, rBrg, rFound, caseLabel) + stackInfo)
@@ -876,6 +882,14 @@ func handleMarshalCall(text, callsign string, stack *state.MarshalStack, comp *c
 		transmit(comp.MarshalCheckIn(say, rAng, rDist, rBrg, rFound))
 
 	case marshalSeeYouAtTen:
+		if atcCtrl.GetRecoveryCase() == state.CaseTwo {
+			if fuelState == 0 {
+				noteMarshalAskedState(callsign, time.Now())
+			}
+			log.Info().Str("callsign", callsign).Msg("Marshal: Case 2 visual - report the initial")
+			transmit(comp.MarshalSeeYouCase2(say, fuelState))
+			break
+		}
 		if fuelState > 0 {
 			// "see you at 10, state 6.6": the state is already given, don't ask.
 			transmit(comp.MarshalCopyState(say, fuelState))
@@ -883,6 +897,25 @@ func handleMarshalCall(text, callsign string, stack *state.MarshalStack, comp *c
 		}
 		noteMarshalAskedState(callsign, time.Now())
 		transmit(comp.MarshalRadarContact(say, 10))
+
+	case marshalNoVisual:
+		if atcCtrl.GetRecoveryCase() != state.CaseTwo {
+			log.Info().Str("callsign", callsign).Str("text", text).Msg("Marshal: negative visual outside Case 2")
+			transmit(comp.MarshalApproachAck(say, "negative visual"))
+			break
+		}
+		brc := atcCtrl.ToMagnetic(atcCtrl.GetCarrierBRCFor(callsign))
+		finalBearing := 0
+		if brc >= 0 {
+			finalBearing = (int(math.Round(brc)) - marshalFinalBearingOffset + 360) % 360
+		}
+		stack.Remove(callsign)
+		followAfterCommence(callsign, time.Now())
+		setStraightIn(callsign, time.Now())
+		trackCase3Approach(callsign, say, time.Now())
+		case3DirtySaid(callsign)
+		log.Info().Str("callsign", callsign).Int("finalBearing", finalBearing).Msg("Marshal: Case 2 negative visual - Case 3 final")
+		transmit(comp.MarshalNoVisualCase2(say, finalBearing))
 
 	case marshalDepartureClear:
 		// Departing aircraft, handed over by Deckboss with the airborne ack.
@@ -941,8 +974,13 @@ func handleMarshalCall(text, callsign string, stack *state.MarshalStack, comp *c
 			radial = ac.AssignedRadial
 			eat = ac.EAT
 		}
-		if atcCtrl.GetRecoveryCase() == state.CaseThree {
-			// Case 3: commence on EAT, not Charlie. If EAT was never set
+		if rc := atcCtrl.GetRecoveryCase(); instrumentStack(rc) {
+			if radial == 0 {
+				// Never got a marking-mom clearance: the radial was spoken "000".
+				radial = marshalRadial(rc, atcCtrl.ToMagnetic(atcCtrl.GetCarrierBRCFor(callsign)))
+				stack.SetAssignedRadial(callsign, radial)
+			}
+			// Case 2 and 3: commence on EAT, not Charlie. If EAT was never set
 			// (Case 3 transition mid-recovery, pilot never got a Case 3
 			// marking-mom), compute one now from current stack position.
 			eat = case3HoldEAT(stack, callsign, position, eat, time.Now()) // marshal_case3.go
@@ -961,7 +999,13 @@ func handleMarshalCall(text, callsign string, stack *state.MarshalStack, comp *c
 		stack.SetPhase(callsign, "commencing")
 		followAfterCommence(callsign, time.Now()) // marshal_track.go: keep the track going after the jet leaves the stack
 		stack.Remove(callsign)
-		if atcCtrl.GetRecoveryCase() == state.CaseThree {
+		clearStraightIn(callsign)
+		if atcCtrl.GetRecoveryCase() == state.CaseTwo {
+			_, _, _, onRadar := callerFix(atcCtrl, callsign)
+			brc := atcCtrl.ToMagnetic(atcCtrl.GetCarrierBRCFor(callsign))
+			log.Info().Str("callsign", callsign).Float64("brcMag", brc).Float64("fuelState", fuelState).Bool("radarContact", onRadar).Msg("Marshal: Case 2 commencing, descend to platform")
+			transmit(comp.MarshalCopyCommencingCase2(say, fuelState, brc, onRadar))
+		} else if atcCtrl.GetRecoveryCase() == state.CaseThree {
 			brc := atcCtrl.ToMagnetic(atcCtrl.GetCarrierBRCFor(callsign))
 			finalBearing := 0
 			brcDeg := -1
@@ -979,7 +1023,7 @@ func handleMarshalCall(text, callsign string, stack *state.MarshalStack, comp *c
 		// Internal stack collapse only — pack remaining aircraft down to fill
 		// the vacated slot so the next "marking moms" gets the correct angels.
 		// Per 07.png Marshal does not transmit step-down clearances.
-		lo, _ := marshalAngelsBand(atcCtrl.GetRecoveryCase()) // Case 3 stays at angels 6 and up
+		lo, _ := marshalAngelsBand(atcCtrl.GetRecoveryCase()) // Case 2 and 3 stay at angels 6 and up
 		for _, sd := range stack.CollapseStack(lo) {
 			log.Info().Str("callsign", sd.Callsign).Int("from", sd.OldAngels).Int("to", sd.NewAngels).Msg("Marshal: stack step-down (internal, no TX)")
 		}
@@ -999,6 +1043,10 @@ func handleMarshalCall(text, callsign string, stack *state.MarshalStack, comp *c
 		stack.SetPhase(callsign, "platform")
 		fa, fd, fb, onRadar := callerFix(atcCtrl, callsign)
 		log.Info().Str("callsign", callsign).Float64("brcMag", brc).Int("finalBearing", finalBearing).Str("case", composer.CaseLabel(int(atcCtrl.GetRecoveryCase()))).Int("fixAngels", fa).Int("fixDistNm", fd).Int("fixBearingMag", fb).Bool("fixFound", onRadar).Msg("Marshal: platform call")
+		if atcCtrl.GetRecoveryCase() == state.CaseTwo && !matchesJet(callsign, straightInJets(time.Now())) {
+			transmit(comp.MarshalPlatformCase2(say, brc))
+			break
+		}
 		transmit(comp.MarshalAtPlatform(say, finalBearing, !onRadar))
 
 	case marshalNeedles:
@@ -1043,7 +1091,7 @@ func handleMarshalCall(text, callsign string, stack *state.MarshalStack, comp *c
 		transmit(comp.MarshalPushButton(say))
 
 	case marshalBolter:
-		if atcCtrl.GetRecoveryCase() != state.CaseThree {
+		if atcCtrl.GetRecoveryCase() != state.CaseThree && !matchesJet(callsign, straightInJets(time.Now())) {
 			log.Info().Str("callsign", callsign).Msg("Marshal: bolter call outside Case 3 - to Paddles")
 			transmit(comp.MarshalPushButton(say))
 			break
@@ -1061,7 +1109,7 @@ func handleMarshalCall(text, callsign string, stack *state.MarshalStack, comp *c
 		}
 
 	case marshalAbeam:
-		if atcCtrl.GetRecoveryCase() != state.CaseThree {
+		if atcCtrl.GetRecoveryCase() != state.CaseThree && !matchesJet(callsign, straightInJets(time.Now())) {
 			log.Info().Str("callsign", callsign).Msg("Marshal: abeam call outside Case 3 - to Paddles")
 			transmit(comp.MarshalPushButton(say))
 			break
@@ -1079,8 +1127,8 @@ func handleMarshalCall(text, callsign string, stack *state.MarshalStack, comp *c
 	case marshalPushTime:
 		ac, inStack := stack.GetAircraft(callsign)
 		switch {
-		case atcCtrl.GetRecoveryCase() != state.CaseThree:
-			log.Info().Str("callsign", callsign).Msg("Marshal: push time asked outside Case 3")
+		case !instrumentStack(atcCtrl.GetRecoveryCase()):
+			log.Info().Str("callsign", callsign).Msg("Marshal: push time asked in Case 1")
 			transmit(comp.MarshalNoPushTime(say, composer.CaseLabel(int(atcCtrl.GetRecoveryCase()))))
 		case !inStack:
 			log.Info().Str("callsign", callsign).Msg("Marshal: push time asked by a jet not in the stack")

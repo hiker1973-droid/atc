@@ -319,6 +319,9 @@ type Tracker struct {
 	// Case, if set, is the recovery case now (1, 2 or 3; 0 = not known): the
 	// summary says ", case III" so the greenie board can mark night passes.
 	Case func() int
+	// StraightIn: this jet is on the Case III final whatever the case (a Case II
+	// jet that never saw the ship), so no downwind comes before its groove.
+	StraightIn func(callsign string) bool
 	// shipHeading is the carrier's heading (true) at the last sample: the BRC the
 	// pass cards show.
 	shipHeading float64
@@ -458,7 +461,7 @@ func (t *Tracker) Update(callsign, model string, s Ship, smp Sample) Call {
 		// descending up the initial passes the gate above (Wilbur, Day
 		// 2026-11-29 11:11: groove call and a graded wave-off on his 3 mile
 		// initial), so no pass starts until he has flown downwind.
-		if t.Case == nil || t.Case() != 3 {
+		if t.caseFor(callsign) != 3 {
 			if !t.downwindSinceInitial(callsign) {
 				return ""
 			}
@@ -930,10 +933,8 @@ func (t *Tracker) finish(p *Pass) {
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s (%s): %s", p.Callsign, p.Model, p.outcome)
-	if t.Case != nil {
-		if n := t.Case(); n >= 1 && n <= 3 {
-			fmt.Fprintf(&b, ", case %s", strings.Repeat("I", n))
-		}
+	if n := t.caseFor(p.Callsign); n >= 1 && n <= 3 {
+		fmt.Fprintf(&b, ", case %s", strings.Repeat("I", n))
 	}
 	if g := t.Grade(p); g != "" {
 		fmt.Fprintf(&b, ", grade %s", g)
@@ -1241,4 +1242,15 @@ func (t *Tracker) Grade(p *Pass) string {
 		w = fmt.Sprintf("%d wire", wire)
 	}
 	return with(g, w)
+}
+
+// caseFor is the recovery case this jet is flying (0 = not known).
+func (t *Tracker) caseFor(callsign string) int {
+	if t.StraightIn != nil && t.StraightIn(callsign) {
+		return 3
+	}
+	if t.Case == nil {
+		return 0
+	}
+	return t.Case()
 }

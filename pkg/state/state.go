@@ -171,13 +171,11 @@ func ComputeRecoveryCase(ceilingFt, visNm float64, isNight bool) RecoveryCase {
 	switch {
 	case isNight:
 		return CaseThree
-	case ceilingFt > 0 && ceilingFt < 1500:
+	case ceilingFt > 0 && ceilingFt < 1000:
 		return CaseThree
-	case visNm > 0 && visNm < 3:
+	case visNm > 0 && visNm < 5:
 		return CaseThree
 	case ceilingFt > 0 && ceilingFt < 3000:
-		return CaseTwo
-	case visNm > 0 && visNm < 5:
 		return CaseTwo
 	default:
 		return CaseOne

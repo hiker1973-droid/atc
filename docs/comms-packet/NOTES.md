@@ -7,6 +7,13 @@ Paddles · Off the boat · Command · Hitman 1-1 / 2-1 · Cleared hot? · Range 
 Overlord Actual · Texaco · Darkstar · GCI calls · **Combat calls** · A full sortie · Airfield ATC ·
 Tower radios · Syria towers · Departure · Arrival · Tower calls · **Multi-ship** · No answer?
 
+## v1.52 (4 DEC 2026) - Case II recovery
+
+Operator rulings: Case III-style stack on the BRC reciprocal; "see you at ten" -> "report three mile initial" -> Paddles;
+"negative visual" / "clara ship" takes that jet down the Case III final; auto limits match Hoggit (II = ceiling 1,000-2,999
+and vis 5+; III = under 1,000, vis under 5, or night). New card 9A (labelled so later card numbers do not move), cards 5-8
+and 6's case table updated, phraseology v4.2. Code: cmd/atc/marshal_case2.go, pkg/composer/case2.go. Not heard over SRS.
+
 ## v1.48 (24 NOV 2026) - section check-in, BRC-only readback
 
 Follows origin/main 27ca680 (deployed to all three rigs 2026-11-24 09:12; not heard over SRS). Marshal: a section checks in
