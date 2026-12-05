@@ -28,8 +28,8 @@ import pymupdf
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
-VER = "v4.2"
-DATE = "4 DEC 2026"          # change together with VER
+VER = "v4.3"
+DATE = "5 DEC 2026"          # change together with VER
 OUT_NAME = "vSFG7_ATC_Phraseology_%s.pdf" % VER
 DESKTOP_COPY = r"C:\Users\afhin\OneDrive\Desktop\SKYEYE ATC Dev\Documentation"
 # vSFG-7 patch (operator 2026-10-22: "use this logo and update anything we have future").
@@ -168,7 +168,7 @@ MARSHAL = [
     ("Fuel state", "state 5.2", "Copy state; under 2.0 expedite", "state"),
     ("Established", "established angels 2  /  overhead", "Your signal is Charlie, current BRC - or hold", "established"),
     ("Commencing", "commencing", "Case I: switch to LSO, call three mile initial. Case II: descend to platform, report see you at ten", "commencing"),
-    ("Negative visual (Case II)", "negative visual  /  clara ship", "Turn to final bearing, 1,200, dirty up, fly bullseye; Paddles at three miles", "no_visual"),
+    ("Negative visual (Case II)", "negative visual  /  clara ship", "Turn to final bearing, at or below 1,200, dirty up, fly bullseye; Paddles at three miles", "no_visual"),
     ("Push time (Case II/III)", "request push time", "Expected approach time MM (a new one if yours has passed)", "push_time"),
     ("Platform (Case III)", "platform", "Final bearing NNN; at three miles Marshal hands you to Paddles", "platform"),
     ("Needles (Case III)", "needles up and left  /  negative needles", "Concur, fly mode two  /  roger negative needles, fly bullseye", "needles"),

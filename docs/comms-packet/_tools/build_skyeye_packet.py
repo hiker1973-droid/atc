@@ -191,8 +191,8 @@ CARDS = os.path.join(CACHE, "cards")      # kneeboard renders, only used to feed
 LOGO = os.path.join(os.path.dirname(PACKET), "vsfg7_patch.png")
 NK.set_logo(LOGO, "circle")
 
-VER = "v1.52"
-DATE = "4 DEC 2026"   # release date of VER - change it together with VER
+VER = "v1.53"
+DATE = "5 DEC 2026"   # release date of VER - change it together with VER
 STAMP = "%s  ·  %s" % (VER, DATE)
 
 EYE_ALL = "vSFG-7  ·  SKYEYE ATC  ·  HORNET + VIPER"
@@ -670,7 +670,7 @@ def c09a_marshal_case2():
     NK.steps(c, [
         ("YOU", "Marshal, Raider 1, negative visual.  (or clara ship)"),
         ("MARSHAL", "roger negative visual, turn to final bearing"),
-        ("", "two six six, one thousand two hundred, dirty up,"),
+        ("", "two six six, at or below 1,200, dirty up,"),
         ("", "fly bullseye, expect paddles at three miles."),
         ("THEN", "As Case III: 6 miles needles, 3 miles Paddles."),
     ], split=150)
@@ -1466,17 +1466,48 @@ def c19_trouble():
     return save(c, "19_trouble.jpg")
 
 
+def c20_sources():
+    c = card("SOURCES", "", ["What the carrier procedures on these cards rest on",
+                             "Where SkyEye differs from the book, the squadron's way is what it does."],
+             30, label="30A")
+    NK.band(c, "PUBLICATIONS", "cited by title and section")
+    c.bullets([
+        [("NAVAIR 00-80T-105, CV NATOPS Manual", True),
+         ("(original, Nov 2001; may be superseded). Section 5.3 Case II, section 5.4 Case III, "
+          "glossary (\"Clara\" = no ball). Used to check the cards, not to write them.", False)],
+        [("Hoggit wiki, \"Case 2 Landing\"", True),
+         ("Case II flow and the automatic Case II / III weather limits.", False)],
+        [("SimTuts, \"Case I, II, and III: Understanding Carrier Recovery Operations\"", True),
+         ("simtuts.com/guides/carrier-case-operations-guide", False)],
+    ])
+    NK.band(c, "SQUADRON")
+    c.bullets([
+        [("DimOn Case III kneeboard, cards 26 - 27", True), ("Case III stack and calls.", False)],
+        [("vSFG-7 training decks and operator rulings", True), ("Case I, and the Case II calls.", False)],
+        [("The SkyeyeATC code", True), ("What each controller actually hears and says.", False)],
+    ])
+    NK.band(c, "WHERE WE DIFFER", "Case II, ship not in sight")
+    c.bullets([
+        [("The book (5.3):", True),
+         ("descend no lower than 800 ft inside 10 nm; not in sight at 5 nm, the flight goes to "
+          "the bolter / wave-off pattern for a Case III recovery.", False)],
+        [("SkyEye (card 9A):", True),
+         ("\"negative visual\" takes that jet straight down the final bearing, at or below 1,200.", False)],
+    ])
+    return save(c, "20_sources.jpg")
+
+
 CARD_FUNCS = [c01_how, c02_freqs, c03_deckboss_flow, c04_deckboss_calls, c05_marshal_case1,
               c06_marshal_case3, c07_marshal_calls_inbound, c08_marshal_calls_stack,
               c09_marshal_calls_case3, c09a_marshal_case2, c10_paddles, c10_departure, c11_command, c12_jtac_flow,
               c13_jtac_checks, c14_range_areas, c15_overlord, c16_texaco, c16_shell, c17_gci, c17_gci_calls, c17_combat, c12_sortie, c13_towers,
               c14_tower_radios, c15_syria_towers, c16_tower_departure, c17_tower_arrival,
-              c18_tower_calls, c18_multiship, c19_trouble]
+              c18_tower_calls, c18_multiship, c19_trouble, c20_sources]
 
 
 def main():
     os.makedirs(CARDS, exist_ok=True)
-    assert len(CARD_FUNCS) == TOTAL + 1  # card 9A rides between 9 and 10
+    assert len(CARD_FUNCS) == TOTAL + 2  # 9A rides between 9 and 10, 30A (sources) at the end
     pages = [f() for f in CARD_FUNCS]
     out = os.path.join(PACKET, "vSFG-7_SkyEye_ATC_Comms_%s.pdf" % VER)
     # Older versions live in git history (the packet moved into SkyeyeATC/docs on
@@ -1603,9 +1634,9 @@ CARRIER_CARDS = [c03_deckboss_flow, c04_deckboss_calls, c05_marshal_case1, c06_m
                  c07_marshal_calls_inbound, c08_marshal_calls_stack, c09_marshal_calls_case3,
                  c09a_marshal_case2, c10_paddles, c10_departure, c12_sortie]
 JET_DECKS = {
-    "FA-18C_hornet": [kb_freqs if f is c02_freqs else f for f in CARD_FUNCS if f is not c16_shell],
+    "FA-18C_hornet": [kb_freqs if f is c02_freqs else f for f in CARD_FUNCS if f not in (c16_shell, c20_sources)],
     "F-16C_50": [kb_freqs_viper if f is c02_freqs else f for f in CARD_FUNCS
-                 if f not in CARRIER_CARDS and f is not c16_texaco],
+                 if f not in CARRIER_CARDS and f not in (c16_texaco, c20_sources)],
 }
 KNEEBOARD_FUNCS = JET_DECKS["FA-18C_hornet"] + [kb_freqs_viper, c16_shell]
 # Extra kneeboard pages built elsewhere: (after this card, source PNG, file stem).

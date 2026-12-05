@@ -7,6 +7,12 @@ Paddles · Off the boat · Command · Hitman 1-1 / 2-1 · Cleared hot? · Range 
 Overlord Actual · Texaco · Darkstar · GCI calls · **Combat calls** · A full sortie · Airfield ATC ·
 Tower radios · Syria towers · Departure · Arrival · Tower calls · **Multi-ship** · No answer?
 
+## v1.53 (5 DEC 2026) - negative visual no longer climbs; sources card
+
+Case II "negative visual" now says "at or below one thousand two hundred" (a jet at 800 ft is not told to climb). New
+last page, card 30A SOURCES (PDF only, not on the kneeboards). Checked against NAVAIR 00-80T-105 (Nov 2001) 5.3: the
+book sends a flight with no ship at 5 nm to the bolter pattern; SkyEye keeps the CO's straight-in. Phraseology v4.3.
+
 ## v1.52 (4 DEC 2026) - Case II recovery
 
 Operator rulings: Case III-style stack on the BRC reciprocal; "see you at ten" -> "report three mile initial" -> Paddles;

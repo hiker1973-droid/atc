@@ -57,5 +57,5 @@ func (c *ATCComposer) MarshalSeeYouCase2(callsign string, fuelState float64) str
 
 // MarshalNoVisualCase2 takes a jet that cannot see the ship down the final bearing.
 func (c *ATCComposer) MarshalNoVisualCase2(callsign string, finalBearing int) string {
-	return fmt.Sprintf("%s, "+c.towerCallsign+", roger negative visual, turn to final bearing %s, one thousand two hundred, dirty up, fly bullseye, expect paddles at three miles.", callsign, spellDigits3(finalBearing))
+	return fmt.Sprintf("%s, "+c.towerCallsign+", roger negative visual, turn to final bearing %s, at or below one thousand two hundred, dirty up, fly bullseye, expect paddles at three miles.", callsign, spellDigits3(finalBearing))
 }
