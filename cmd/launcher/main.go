@@ -34,7 +34,7 @@ import (
 	"github.com/vsfg7/atc/pkg/miz"
 )
 
-//go:embed ui.html fleet.html logs.html pilots.html settings.html setup.html reports.html stats.html bugreport.html logo.png readback.png help
+//go:embed ui.html fleet.html logs.html pilots.html settings.html setup.html reports.html stats.html bugreport.html briefing.html logo.png readback.png help
 var uiFS embed.FS
 
 var (
@@ -135,6 +135,14 @@ func main() {
 	mux.HandleFunc("/setup", serveSetupUI)
 	mux.HandleFunc("/reports", serveReportsUI)
 	mux.HandleFunc("/stats", serveStatsUI) // greenie board and flight stats over time (stats.go)
+	mux.HandleFunc("/briefing", serveBriefingUI) // mission briefing builder (briefing.go)
+	mux.HandleFunc("/api/briefing", handleBriefing)
+	mux.HandleFunc("/api/briefing/load", requireControl(handleBriefingLoad))
+	mux.HandleFunc("/api/briefing/sheet", requireControl(handleBriefingSheet))
+	mux.HandleFunc("/api/briefing/roster", requireControl(handleBriefingRoster))
+	mux.HandleFunc("/api/briefing/save", requireControl(handleBriefingSave))
+	mux.HandleFunc("/api/briefing/open", requireControl(handleBriefingOpen))
+	mux.HandleFunc("/api/briefing/render", requireControl(handleBriefingRender))
 	mux.HandleFunc("/report-problem", serveBugReportPage) // a zip for #bug-reports (bugreport.go)
 	mux.HandleFunc("/reports/aar", handleAARPage)           // one report as its printable page (aar.go)
 	mux.HandleFunc("/reports/preview", handleReportPreview) // a prepared report's pages before Claude writes

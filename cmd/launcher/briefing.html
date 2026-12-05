@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/theme.js"></script><link rel="stylesheet" href="/theme.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>vSFG-7 Briefing</title>
+<style>
+  :root { --bg:var(--hx-0d1117, #0d1117); --panel:var(--hx-161b22, #161b22); --border:var(--hx-30363d, #30363d); --text:var(--hx-c9d1d9, #c9d1d9); --muted:var(--hx-8b949e, #8b949e);
+    --amber:#d29922; --red:#f85149; --blue:#58a6ff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; font-size: 14px; }
+  header { display: flex; align-items: center; gap: 0.7rem; padding: 0.7rem 1.2rem; flex-wrap: wrap; border-bottom: 1px solid var(--border); background: var(--panel); }
+  .patch { width: 34px; height: 34px; border-radius: 50%; flex: none; }
+  header .logo { font-weight: 800; color: var(--blue); }
+  header .title { font-weight: 600; margin-right: 0.5rem; }
+  .spacer { flex: 1; }
+  header a { color: var(--muted); text-decoration: none; font-size: 0.82rem; border: 1px solid var(--border); padding: 0.28rem 0.6rem; border-radius: 5px; }
+  header a:hover { color: var(--text); }
+  main { padding: 1rem 1.2rem; max-width: 1200px; margin: 0 auto; }
+  button, input, select, textarea { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 5px; padding: 0.4rem 0.65rem; font: inherit; }
+  textarea { width: 100%; }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--blue); }
+  button.on { background: var(--hx-1f6feb, #1f6feb); color: var(--hx-ffffff, #fff); border-color: var(--hx-1f6feb, #1f6feb); }
+  .row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.5rem 0; }
+  .box { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 0.8rem 1rem; margin: 0.7rem 0; }
+  .box h2 { margin: 0 0 0.5rem; font-size: 1rem; }
+  .muted { color: var(--muted); }
+  .warn { color: var(--amber); font-weight: 600; margin: 0.25rem 0; }
+  .err { color: var(--red); font-weight: 600; }
+  .steps button { flex: 1 1 130px; font-weight: 600; padding: 0.6rem; }
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0.6rem; }
+  .fact { background: var(--bg); border-radius: 6px; padding: 0.55rem 0.7rem; }
+  .fact b { display: block; margin-top: 0.15rem; }
+  .seat { display: grid; grid-template-columns: 4rem minmax(0,1fr) 6rem minmax(0,9rem); gap: 0.5rem; align-items: center; margin: 0.3rem 0; }
+  .list { max-height: 320px; overflow: auto; border: 1px solid var(--border); border-radius: 5px; padding: 0.4rem 0.6rem; }
+  .list label { display: flex; gap: 0.5rem; padding: 0.15rem 0; }
+  pre.auto { white-space: pre-wrap; font: inherit; background: var(--bg); padding: 0.7rem; border-radius: 6px; max-height: 260px; overflow: auto; }
+  iframe { width: 100%; height: 720px; border: 1px solid var(--border); border-radius: 6px; background: #fff; }
+</style>
+</head>
+<body>
+<header>
+  <img class="patch" src="/logo.png" alt="">
+  <span class="logo">vSFG-7</span><span class="title">Briefing</span>
+  <span class="spacer"></span>
+  <a href="/">Dashboard</a><a href="/reports">Reports</a><a href="/stats">Stats</a><a href="/pilots">Pilots</a><a href="/settings">Settings</a><a href="/help/">Help</a>
+</header>
+<main>
+  <div class="row steps" id="steps"></div>
+  <div id="msg" role="status"></div>
+  <div id="view"></div>
+  <div class="row" style="justify-content:space-between"><button data-act="back">Back</button><button class="on" data-act="next">Next</button></div>
+</main>
+<datalist id="pilotlist"></datalist>
+<script src="/branding.js"></script>
+<script>
+const STEPS = ['1 Mission', '2 Pilots', '3 SMEAC', '4 Options', '5 Export'];
+const TABS = ['Situation', 'Mission', 'Execution', 'Admin and logistics', 'Command and signal'];
+const PROMPTS = ['Anything to add about the situation?', 'What is the mission and your intent?', 'How will it be flown?', 'Fuel and divert rules', 'Command, callsigns and code words'];
+const AIRCRAFT = ['FA-18C_hornet', 'F-16C_50', 'F-14B', 'A-10C_2', 'AH-64D_BLK_II', 'F-15ESE', 'AV8BNA'];
+const TASKS = ['Strike', 'SEAD', 'CAP', 'CAS', 'Escort', 'Tanker', 'Nothing'];
+
+let INFO = { canEdit: false, pilots: [], tails: {}, missions: [], saved: [], squadron: '' };
+let S = fresh();
+let step = 0, tab = 0, copy = 0, paste = '', enemyFilter = '', flightFilter = '';
+
+function fresh() {
+  return { plan: null, recovery: '', name: '', flights: [], notes: ['', '', '', '', ''], joker: '', bingo: '', divert: '',
+    enemy: 0, recoveryPick: '', onePage: false, missionText: false, inc: { map: true, route: true, comms: true, weather: true }, show: {} };
+}
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const say = (text, bad) => { $('msg').innerHTML = text ? `<div class="${bad ? 'err' : 'warn'}">${esc(text)}</div>` : ''; };
+const pad = (n, w) => String(n).padStart(w, '0');
+const bull = e => `BULLSEYE ${pad(Math.round(e.BullDeg) % 360, 3)}T / ${Math.round(e.BullNm)} nm`;
+
+async function api(url, opts) {
+  const r = await fetch(url, Object.assign({ cache: 'no-store' }, opts));
+  if (!r.ok) throw new Error((await r.text()).trim() || r.statusText);
+  return r;
+}
+const postJSON = (url, body) => api(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+
+// ---- composing the brief -------------------------------------------------
+function weatherLine() {
+  const w = S.plan.Info.Weather;
+  const ceil = w.CeilFt > 0 && w.CeilFt < 25000 ? `ceiling ${Math.round(w.CeilFt)} ft` : 'no ceiling';
+  return `Wind ${pad(Math.round(w.WindDirTrue) % 360, 3)}T at ${Math.round(w.WindKts)} kt, ${ceil}${w.Clouds ? ' (' + w.Clouds + ')' : ''}, visibility ${Math.round(w.VisNm)} nm, altimeter ${w.AltInHg.toFixed(2)}, ${Math.round(w.TempC)} C`;
+}
+const recovery = () => S.recovery ? (S.recoveryPick || S.recovery) : '';
+const crewed = f => f.seats.map((s, i) => `${i + 1}. ${s.p || '(empty)'}${s.tail ? ' (' + s.tail + ')' : ''}`).join(', ');
+const planFlight = f => S.plan && f.mi >= 0 ? S.plan.Flights[f.mi] : null;
+
+// The brief covers the flights with a pilot in them; with none, every flight.
+function briefFlights() { const c = S.flights.filter(f => f.seats.some(s => s.p)); return c.length ? c : S.flights; }
+const flightKey = n => String(n).toLowerCase().replace(/[^a-z0-9]/g, '');
+
+function enemies() { return (S.plan && S.plan.Enemies) || []; }
+function releasedEnemies() { return S.enemy === 2 ? [] : enemies().map((e, i) => ({ e, i })).filter(x => S.show[x.i]).map(x => x.e); }
+function enemyText() {
+  const list = releasedEnemies();
+  if (!list.length) return 'No enemy information released.';
+  return list.map(e => `- ${e.Category}: ${e.Types}${S.enemy === 0 ? ', ' + bull(e) : ''}`).join('\n');
+}
+
+function situationText() {
+  const i = S.plan.Info, lines = [`${i.Theatre}, ${i.Date} at ${i.StartTime} mission time`];
+  if (S.inc.weather) lines.push(weatherLine());
+  const task = S.plan.Side === 'red' ? i.RedTask : i.BlueTask;
+  if (S.missionText && (i.Description || task)) lines.push('', [...new Set([i.Description, task].filter(Boolean))].join('\n'));
+  lines.push('', 'Enemy:', enemyText());
+  return lines.join('\n');
+}
+
+function lineup(flights) {
+  const rows = [];
+  flights.forEach(f => f.seats.forEach((s, i) => rows.push([f.name, String(i + 1), s.p || '(empty)', s.tail, (planFlight(f)?.Seats[i] || {}).Callsign || '', f.aircraft, f.task])));
+  return { title: 'Line-up', text: '', head: ['Flight', 'Seat', 'Pilot', 'Tail', 'Callsign', 'Aircraft', 'Task'], rows };
+}
+// A slot with dozens of waypoints holds map reference points, not a route.
+const MAX_ROUTE = 20;
+const hasRoute = p => p && p.Route && p.Route.length >= 2 && p.Route.length <= MAX_ROUTE + 1;
+function routeSection(f) {
+  const p = planFlight(f);
+  if (p && p.Route && p.Route.length > MAX_ROUTE + 1) return { title: 'Route: ' + f.name, text: `The slot holds ${p.Route.length - 1} waypoints (map reference points), so no route is printed.`, head: [], rows: [] };
+  if (!hasRoute(p)) return null;
+  return { title: 'Route: ' + f.name, text: '', head: ['WP', 'Name', 'Alt ft', 'Bearing T', 'Dist nm'],
+    rows: p.Route.map((w, i) => [String(i), w.Name || '', String(Math.round(w.AltFt)), i ? pad(Math.round(w.BearingT) % 360, 3) : '', i ? w.DistNm.toFixed(1) : '']) };
+}
+function commsSection() {
+  const rows = [];
+  briefFlights().forEach(f => { const p = planFlight(f); if (p && p.FreqMHz) rows.push([f.name, p.FreqMHz.toFixed(3) + ' MHz', '', '']); });
+  ((S.plan && S.plan.Ships) || []).forEach(s => rows.push([s.Name || s.Type, '', s.TACAN, s.ICLS ? 'CH ' + s.ICLS : '']));
+  return { title: 'Comms', text: '', head: ['Station', 'Frequency', 'TACAN', 'ICLS'], rows };
+}
+function fuelText(flights) {
+  const lines = [];
+  flights.forEach(f => { const p = planFlight(f); if (p && p.FuelKg) lines.push(`${f.name}: ${Math.round(p.FuelKg * 2.20462 / 100) * 100} lb internal at start`); });
+  if (S.joker) lines.push('Joker ' + S.joker);
+  if (S.bingo) lines.push('Bingo ' + S.bingo);
+  if (S.divert) lines.push('Divert ' + S.divert);
+  return lines.join('\n');
+}
+const section = (title, ...parts) => ({ title, text: parts.filter(Boolean).join('\n\n'), head: [], rows: [] });
+function routeMap(flights, threats, all) {
+  const routes = flights.map(f => { const p = planFlight(f); return hasRoute(p) ? { label: f.name, points: p.Route.map((w, i) => ({ x: w.X, y: w.Y, label: String(i) })) } : null; }).filter(Boolean);
+  const marks = threats.slice(0, 150).map(e => ({ x: e.X, y: e.Y, label: all ? e.Group : e.Types }));
+  return { routes, threats: marks };
+}
+
+// buildDoc composes copy c: 0 pilot brief, 1 admin copy, 2 kneeboard cards.
+function buildDoc(c) {
+  const i = S.plan.Info, title = i.Name, sub = `${i.Date}, ${i.StartTime}${recovery() ? ', ' + recovery() : ''}`;
+  const file = (i.Name + ['_brief', '_ADMIN', '_kneeboards'][c]).replace(/[^A-Za-z0-9._-]+/g, '_');
+  const mapThreats = S.enemy === 0 ? releasedEnemies() : [];
+  if (c === 2) {
+    return { fileName: file, kneeboard: true, pages: briefFlights().map(f => ({
+      title: f.name + ' - ' + f.task, subtitle: sub,
+      sections: [lineup([f]), section('Mission', S.notes[1]), S.inc.route ? routeSection(f) : null,
+        section('Fuel and divert', fuelText([f])), S.inc.comms ? commsSection() : null, section('Command and signal', S.notes[4])]
+        .filter(s => s && (s.text || s.rows.length))
+    })) };
+  }
+  const exec = [S.notes[2], recovery() ? 'Recovery: ' + recovery() : ''];
+  let sections = [
+    section(TABS[0], situationText(), S.notes[0]),
+    section(TABS[1], S.notes[1]),
+    section(TABS[2], ...exec),
+    lineup(briefFlights()),
+    ...(S.inc.route && !S.onePage ? briefFlights().map(routeSection) : []),
+    section(TABS[3], fuelText(briefFlights()), S.notes[3]),
+    section(TABS[4], S.notes[4]),
+    S.inc.comms ? commsSection() : null,
+  ];
+  if (c === 1) {
+    sections.push({ title: 'All enemy groups (admin only)', text: enemies().length ? '' : 'None in the mission.', head: ['Group', 'Type', 'Where', 'Hidden or late'],
+      rows: enemies().map(e => [e.Group, e.Types, bull(e), e.Hidden ? 'yes' : '']) });
+  }
+  const page = { title: (c === 1 ? 'ADMIN COPY, DO NOT SHARE: ' : '') + title, subtitle: sub, sections: sections.filter(s => s && (s.text || s.rows.length)) };
+  if (S.inc.map && !S.onePage) page.map = c === 1 ? routeMap(briefFlights(), enemies(), true) : routeMap(briefFlights(), mapThreats, false);
+  return { fileName: file, kneeboard: false, pages: [page] };
+}
+
+function discordText() {
+  const i = S.plan.Info;
+  const lines = [`**${i.Name}**`, `${i.Theatre}, ${i.Date} at ${i.StartTime}${recovery() ? ', ' + recovery() : ''}`];
+  if (S.inc.weather) lines.push(weatherLine());
+  if (S.notes[1]) lines.push('', S.notes[1]);
+  lines.push('');
+  briefFlights().forEach(f => lines.push(`**${f.name}** (${f.task}): ${crewed(f)}`));
+  return lines.join('\n');
+}
+
+// ---- pilots and import ---------------------------------------------------
+function parseRows(text) {
+  const delim = text.indexOf('\t') >= 0 ? '\t' : ',';
+  const rows = [];
+  let row = [], cell = '', quoted = false;
+  for (let k = 0; k <= text.length; k++) {
+    const ch = k < text.length ? text[k] : '\n';
+    if (quoted) {
+      if (ch === '"' && text[k + 1] === '"') { cell += '"'; k++; } else if (ch === '"') quoted = false; else cell += ch;
+    } else if (ch === '"' && !cell) quoted = true;
+    else if (ch === delim) { row.push(cell.trim()); cell = ''; }
+    else if (ch === '\n') { row.push(cell.trim()); if (row.some(Boolean)) rows.push(row); row = []; cell = ''; }
+    else if (ch !== '\r') cell += ch;
+  }
+  return rows;
+}
+
+// importRows takes "Pilot, Tail" (the roster) or Flight, Seat, Pilot, Tail,
+// Aircraft, Task (the line-up). A header row may put the columns in any order.
+async function importRows(rows) {
+  if (!rows.length) return say('No rows found.', true);
+  const head = rows[0].map(c => String(c || '').toLowerCase());
+  const hasHead = head.some(h => h === 'pilot' || h === 'flight');
+  const body = hasHead ? rows.slice(1) : rows;
+  const isRoster = hasHead ? !head.includes('flight') : body.every(r => r.filter(Boolean).length <= 2);
+  const col = (r, name, fallback) => { const at = hasHead ? head.findIndex(h => h.startsWith(name)) : fallback; return at >= 0 ? String(r[at] || '').trim() : ''; };
+  if (isRoster) {
+    let n = 0;
+    body.forEach(r => { const p = col(r, 'pilot', 0), t = col(r, 'tail', 1); if (p) { INFO.tails[p] = t; if (!INFO.pilots.includes(p)) INFO.pilots.push(p); n++; } });
+    S.flights.forEach(f => f.seats.forEach(s => { if (s.p && INFO.tails[s.p]) s.tail = INFO.tails[s.p]; }));
+    await postJSON('/api/briefing/roster', INFO.tails);
+    render(); return say(`Roster saved: ${n} pilots.`);
+  }
+  const out = [];
+  let skipped = 0;
+  body.forEach(r => {
+    const name = col(r, 'flight', 0), seat = parseInt(col(r, 'seat', 1), 10);
+    if (!name || !(seat >= 1 && seat <= 8)) { skipped++; return; }
+    let f = out.find(x => flightKey(x.name) === flightKey(name));
+    if (!f) {
+      const old = S.flights.find(x => flightKey(x.name) === flightKey(name));
+      f = old ? JSON.parse(JSON.stringify(old)) : { name, aircraft: '', task: '', mi: -1, seats: [] };
+      f.seats.forEach(s => { s.p = ''; });
+      out.push(f);
+    }
+    while (f.seats.length < seat) f.seats.push({ p: '', tail: '', slot: '' });
+    const s = f.seats[seat - 1], p = col(r, 'pilot', 2);
+    s.p = p;
+    s.tail = col(r, 'tail', 3) || INFO.tails[p] || s.slot;
+    f.aircraft = col(r, 'aircraft', 4) || f.aircraft;
+    f.task = col(r, 'task', 5) || f.task;
+    if (p && !INFO.pilots.includes(p)) INFO.pilots.push(p);
+  });
+  if (!out.length) return say('No usable rows. Each row needs a flight and a seat number from 1 to 8.', true);
+  S.flights = out;
+  render();
+  say(`Imported ${out.length} flights. They replace the list.${skipped ? ' Skipped ' + skipped + ' rows without a flight and seat.' : ''}`);
+}
+
+function warnings() {
+  const out = [], seats = S.flights.flatMap(f => f.seats.map((s, i) => ({ f, s, i })));
+  const dupes = list => [...new Set(list.filter((v, i) => v && list.indexOf(v) !== i))];
+  const p = dupes(seats.map(x => x.s.p)), t = dupes(seats.map(x => x.s.tail));
+  if (p.length) out.push('Pilots in two seats: ' + p.join(', '));
+  if (t.length) out.push('Tail numbers used twice: ' + t.join(', '));
+  seats.forEach(x => { if (x.s.p && x.s.slot && x.s.tail && x.s.tail !== x.s.slot) out.push(`${x.f.name} seat ${x.i + 1}: tail ${x.s.tail}, the mission slot has ${x.s.slot}`); });
+  return out;
+}
+
+function usePlan(res) {
+  const plan = res.plan;
+  plan.Flights = plan.Flights || [];
+  S = Object.assign(fresh(), { plan, recovery: res.recovery, name: plan.Info.Name });
+  S.flights = plan.Flights.map((f, mi) => ({ name: f.Name, aircraft: f.Aircraft, task: f.Task, mi,
+    seats: f.Seats.map(s => ({ p: '', tail: s.Tail, slot: s.Tail })) }));
+  flightFilter = ''; enemyFilter = '';
+}
+
+// ---- screens -------------------------------------------------------------
+const opts = (list, v) => (list.includes(v) || !v ? list : [v, ...list]);
+const select = (list, v, attrs) => `<select ${attrs}>${opts(list, v).map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+const choice = (label, key, items) => `<div class="row"><b style="width:130px">${label}</b>${items.map(([v, t]) => `<button data-act="set" data-k="${key}" data-v="${esc(v)}" class="${String(S[key]) === String(v) ? 'on' : ''}">${esc(t)}</button>`).join('')}</div>`;
+const needPlan = () => '<div class="box">Load a mission on step 1 first.</div>';
+
+function viewMission() {
+  let h = `<div class="box"><h2>Choose the mission</h2>
+    <div class="row"><label>Upload a .miz <input type="file" id="mizFile" accept=".miz"></label></div>
+    <div class="row"><label>Or one on this PC <select id="mizPick"><option value="">choose...</option>${INFO.missions.map(m => `<option value="${esc(m.path)}">${esc(m.label)}</option>`).join('')}</select></label><button data-act="loadListed">Load</button></div>
+    <div class="row"><label>Or reopen a saved brief <select id="savedPick"><option value="">choose...</option>${INFO.saved.map(n => `<option>${esc(n)}</option>`).join('')}</select></label><button data-act="open">Open</button></div></div>`;
+  if (S.plan) {
+    const i = S.plan.Info, seats = S.plan.Flights.reduce((n, f) => n + f.Seats.length, 0);
+    const facts = [['Mission', i.Name], ['Theatre', i.Theatre], ['Date and time', i.Date + ' ' + i.StartTime], ['Weather', weatherLine()],
+      ['Recovery case', S.recovery ? S.recovery + ' (from weather and start time)' : 'No carrier'], ['Player flights', `${S.plan.Flights.length} flights, ${seats} seats`],
+      ['Enemy groups', `${enemies().length} (${enemies().filter(e => e.Hidden).length} hidden or late)`], ['Players are', S.plan.Side]];
+    h += `<div class="box facts">${facts.map(f => `<div class="fact"><span class="muted">${f[0]}</span><b>${esc(f[1])}</b></div>`).join('')}</div>`;
+  }
+  return h;
+}
+
+function viewPilots() {
+  if (!S.plan) return needPlan();
+  let h = `<div class="box"><h2>Import from a spreadsheet</h2>
+    <div class="muted">Line-up: Flight, Seat, Pilot, Tail, Aircraft, Task. Roster: Pilot, Tail (saved for next time).</div>
+    <div class="row"><label>Excel or CSV file <input type="file" id="sheetFile" accept=".xlsx,.csv,.tsv,.txt"></label></div>
+    <textarea id="paste" rows="3" aria-label="Paste cells from Excel" placeholder="Or paste cells from Excel here">${esc(paste)}</textarea>
+    <div class="row"><button data-act="importPaste">Import pasted rows</button><button data-act="saveTails">Save these tail numbers to the roster</button></div></div>`;
+  h += warnings().map(w => `<div class="warn">${esc(w)}</div>`).join('');
+  const crewedCount = S.flights.filter(f => f.seats.some(s => s.p)).length;
+  h += `<div class="row"><input id="flightFilter" placeholder="Find a flight, then Enter" aria-label="Find a flight" value="${esc(flightFilter)}">
+    <button data-act="dropEmpty">Remove flights with no pilots</button>
+    <span class="muted">${crewedCount ? `The brief covers the ${crewedCount} flight${crewedCount > 1 ? 's' : ''} with pilots.` : `${S.flights.length} flights. Name pilots and the brief covers only their flights.`}</span></div>`;
+  S.flights.forEach((f, n) => {
+    if (flightFilter && !flightKey(f.name).includes(flightKey(flightFilter))) return;
+    h += `<div class="box"><div class="row">
+      <input aria-label="Flight name" data-f="${n}" data-k="name" value="${esc(f.name)}">
+      ${select(AIRCRAFT, f.aircraft, `aria-label="Aircraft" data-f="${n}" data-k="aircraft"`)}
+      ${select(TASKS, f.task, `aria-label="Task" data-f="${n}" data-k="task"`)}
+      <button data-act="dropFlight" data-f="${n}">Remove flight</button></div>
+      <div class="seat muted"><span>Seat</span><span>Pilot</span><span>Tail</span><span></span></div>
+      ${f.seats.map((s, i) => `<div class="seat"><span>${i + 1}</span>
+        <input list="pilotlist" aria-label="Pilot, seat ${i + 1}" data-f="${n}" data-s="${i}" data-k="p" value="${esc(s.p)}">
+        <input aria-label="Tail, seat ${i + 1}" data-f="${n}" data-s="${i}" data-k="tail" value="${esc(s.tail)}">
+        <span class="muted">${s.slot ? 'slot ' + esc(s.slot) : ''}</span></div>`).join('')}
+      <div class="row"><button data-act="addSeat" data-f="${n}">Add seat</button><button data-act="dropSeat" data-f="${n}">Remove last seat</button></div></div>`;
+  });
+  return h + '<div class="row"><button data-act="addFlight">Add flight</button></div>';
+}
+
+function viewSmeac() {
+  if (!S.plan) return needPlan();
+  const auto = [situationText(), briefFlights().map(f => `${f.name} (${f.task}): ${crewed(f)}`).join('\n'),
+    [recovery() ? 'Recovery: ' + recovery() : '', 'Line-up and route tables are added when printed.'].filter(Boolean).join('\n'),
+    fuelText(briefFlights()), commsSection().rows.map(r => r.filter(Boolean).join('  ')).join('\n')][tab];
+  let h = `<div class="row">${TABS.map((t, i) => `<button data-act="tab" data-v="${i}" class="${i === tab ? 'on' : ''}">${t}</button>`).join('')}</div>
+    <div class="box"><div class="muted">Filled in from the mission</div><pre class="auto">${esc(auto || 'Nothing from the mission for this section.')}</pre>`;
+  if (tab === 3) h += `<div class="row">${[['joker', 'Joker'], ['bingo', 'Bingo'], ['divert', 'Divert field']].map(([k, t]) => `<label>${t} <input data-top="${k}" value="${esc(S[k])}"></label>`).join('')}</div>`;
+  h += `<label for="note"><b>${PROMPTS[tab]}</b></label><textarea id="note" rows="8">${esc(S.notes[tab])}</textarea></div>`;
+  return h;
+}
+
+function viewOptions() {
+  if (!S.plan) return needPlan();
+  let h = '<div class="box">' + choice('Enemy detail', 'enemy', [[0, 'Ticked, with position'], [1, 'Types, no positions'], [2, 'Nothing']]);
+  if (S.recovery) h += choice('Recovery', 'recoveryPick', [['', 'Auto: ' + S.recovery], ['Case I', 'Case I'], ['Case II', 'Case II'], ['Case III', 'Case III']]);
+  h += choice('Brief length', 'onePage', [[false, 'Full SMEAC'], [true, 'Short (no map or routes)']]);
+  h += `<div class="row"><b style="width:130px">Include</b>${[['map', 'Route map'], ['route', 'Route tables'], ['comms', 'Comms card'], ['weather', 'Weather']].map(([k, t]) => `<label><input type="checkbox" data-inc="${k}" ${S.inc[k] ? 'checked' : ''}> ${t}</label>`).join('')}
+    <label><input type="checkbox" data-top="missionText" ${S.missionText ? 'checked' : ''}> The mission's own briefing text</label></div></div>`;
+  const q = enemyFilter.toLowerCase();
+  const list = enemies().map((e, i) => ({ e, i })).filter(x => !q || (x.e.Group + ' ' + x.e.Types + ' ' + x.e.Category).toLowerCase().includes(q));
+  h += `<div class="box"><h2>Enemy groups pilots may see</h2><div class="muted">Nothing is released until you tick it. Group names stay on the admin copy.</div>
+    <div class="row"><input id="filter" placeholder="Filter, then Enter" value="${esc(enemyFilter)}" aria-label="Filter enemy groups"><button data-act="tickShown">Tick all listed</button><button data-act="tickNone">Untick all</button><span class="muted">${Object.values(S.show).filter(Boolean).length} ticked</span></div>
+    <div class="list">${list.map(x => `<label><input type="checkbox" data-enemy="${x.i}" ${S.show[x.i] ? 'checked' : ''}> <span>${esc(x.e.Types)} <span class="muted">${esc(x.e.Group)}, ${x.e.Category}, ${bull(x.e)}${x.e.Hidden ? ', hidden or late' : ''}</span></span></label>`).join('') || 'None.'}</div></div>`;
+  return h;
+}
+
+function viewExport() {
+  if (!S.plan) return needPlan();
+  let h = `<div class="row">${['Pilot brief', 'Admin copy', 'Kneeboard cards'].map((t, i) => `<button data-act="copy" data-v="${i}" class="${i === copy ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+  h += warnings().map(w => `<div class="warn">${esc(w)}</div>`).join('');
+  h += `<div class="row"><button class="on" data-act="pdf">Export PDF</button><button data-act="copyDiscord">Copy Discord post</button>
+    <input id="briefName" aria-label="Brief name" value="${esc(S.name)}"><button data-act="save">Save brief</button></div>
+    <iframe id="preview" sandbox="" title="Preview of the brief"></iframe>
+    <div class="box"><h2>Discord post</h2><div class="muted">Nothing is sent from here: copy it and post it yourself.</div><pre class="auto">${esc(discordText())}</pre></div>`;
+  return h;
+}
+
+function render() {
+  $('steps').innerHTML = STEPS.map((t, i) => `<button data-act="step" data-v="${i}" class="${i === step ? 'on' : ''}">${t}</button>`).join('');
+  $('pilotlist').innerHTML = [...INFO.pilots].sort().map(p => `<option value="${esc(p)}">`).join('');
+  if (!INFO.canEdit) { $('view').innerHTML = '<div class="box">Briefings show every enemy unit in a mission, so only an operator can open this page.</div>'; return; }
+  $('view').innerHTML = [viewMission, viewPilots, viewSmeac, viewOptions, viewExport][step]();
+  if (step === 4 && S.plan) preview();
+}
+
+async function preview() {
+  try {
+    const r = await postJSON('/api/briefing/render', buildDoc(copy));
+    const f = $('preview');
+    if (f) f.srcdoc = await r.text();
+  } catch (e) { say(e.message, true); }
+}
+
+async function loadMission(form) {
+  say('Reading the mission...');
+  try {
+    const r = await api('/api/briefing/load', { method: 'POST', body: form });
+    usePlan(await r.json());
+    render(); say('');
+  } catch (e) { say(e.message, true); }
+}
+
+// ---- events --------------------------------------------------------------
+const actions = {
+  step: d => { step = +d.v; },
+  back: () => { step = Math.max(0, step - 1); },
+  next: () => { step = Math.min(4, step + 1); },
+  tab: d => { tab = +d.v; },
+  copy: d => { copy = +d.v; },
+  set: d => { S[d.k] = d.k === 'enemy' ? +d.v : d.k === 'onePage' ? d.v === 'true' : d.v; },
+  addFlight: () => { S.flights.push({ name: 'Flight ' + (S.flights.length + 1), aircraft: AIRCRAFT[0], task: TASKS[0], mi: -1, seats: [{ p: '', tail: '', slot: '' }, { p: '', tail: '', slot: '' }] }); },
+  dropFlight: d => { S.flights.splice(+d.f, 1); },
+  addSeat: d => { const f = S.flights[+d.f]; if (f.seats.length < 8) f.seats.push({ p: '', tail: '', slot: '' }); },
+  dropSeat: d => { const f = S.flights[+d.f]; if (f.seats.length > 1) f.seats.pop(); },
+  dropEmpty: () => { const c = S.flights.filter(f => f.seats.some(s => s.p)); if (c.length) S.flights = c; else say('No flight has a pilot yet.', true); },
+  tickNone: () => { S.show = {}; },
+  tickShown: () => { document.querySelectorAll('[data-enemy]').forEach(b => { S.show[b.dataset.enemy] = true; }); },
+};
+
+const asyncActions = {
+  loadListed: async () => { const p = $('mizPick').value; if (!p) return say('Choose a mission.', true); const f = new FormData(); f.append('missionPath', p); await loadMission(f); },
+  open: async () => {
+    const name = $('savedPick').value;
+    if (!name) return say('Choose a saved brief.', true);
+    S = Object.assign(fresh(), await (await postJSON('/api/briefing/open', { name })).json());
+    render(); say('Opened ' + name + '.');
+  },
+  save: async () => {
+    S.name = $('briefName').value;
+    const res = await (await postJSON('/api/briefing/save', { name: S.name, state: S })).json();
+    INFO.saved = res.saved; say('Saved as ' + res.name + '.');
+  },
+  importPaste: async () => { await importRows(parseRows(paste)); },
+  saveTails: async () => {
+    S.flights.forEach(f => f.seats.forEach(s => { if (s.p && s.tail) INFO.tails[s.p] = s.tail; }));
+    await postJSON('/api/briefing/roster', INFO.tails);
+    say('Tail numbers saved to the roster.');
+  },
+  pdf: async () => {
+    say('Making the PDF...');
+    const doc = buildDoc(copy);
+    const blob = await (await postJSON('/api/briefing/render?pdf=1', doc)).blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = doc.fileName + '.pdf';
+    a.click(); URL.revokeObjectURL(a.href); say('');
+  },
+  copyDiscord: async () => {
+    const text = discordText();
+    await navigator.clipboard.writeText(text);
+    say(`Copied (${text.length} characters${text.length > 2000 ? ', over the Discord limit of 2000' : ''}).`);
+  },
+};
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]');
+  if (!b || !INFO.canEdit) return;
+  const act = b.dataset.act;
+  if (asyncActions[act]) { asyncActions[act]().catch(err => say(err.message, true)); return; }
+  say('');
+  actions[act](b.dataset);
+  render();
+});
+
+// Typing only updates the brief; the page is redrawn when a field is left.
+document.addEventListener('input', e => {
+  const t = e.target, d = t.dataset;
+  if (t.id === 'note') S.notes[tab] = t.value;
+  else if (t.id === 'paste') paste = t.value;
+  else if (t.id === 'briefName') S.name = t.value;
+  else if (d.top && t.type !== 'checkbox') S[d.top] = t.value;
+  else if (d.f != null && t.tagName === 'INPUT') { if (d.s != null) S.flights[+d.f].seats[+d.s][d.k] = t.value; else S.flights[+d.f][d.k] = t.value; }
+});
+
+document.addEventListener('change', async e => {
+  const t = e.target, d = t.dataset;
+  try {
+    if (t.id === 'mizFile' && t.files[0]) { const f = new FormData(); f.append('mission', t.files[0]); await loadMission(f); }
+    else if (t.id === 'sheetFile' && t.files[0]) {
+      const file = t.files[0];
+      if (/\.xlsx$/i.test(file.name)) { const f = new FormData(); f.append('sheet', file); await importRows((await (await api('/api/briefing/sheet', { method: 'POST', body: f })).json()).rows); }
+      else await importRows(parseRows(await file.text()));
+    }
+    else if (t.id === 'filter') { enemyFilter = t.value; render(); }
+    else if (t.id === 'flightFilter') { flightFilter = t.value; render(); }
+    else if (d.inc) S.inc[d.inc] = t.checked;
+    else if (d.enemy != null) S.show[d.enemy] = t.checked;
+    else if (d.top && t.type === 'checkbox') S[d.top] = t.checked;
+    else if (d.f != null) {
+      const f = S.flights[+d.f];
+      if (d.s != null) {
+        const s = f.seats[+d.s];
+        s[d.k] = t.value.trim();
+        if (d.k === 'p') { s.tail = INFO.tails[s.p] || s.slot; if (s.p && !INFO.pilots.includes(s.p)) INFO.pilots.push(s.p); }
+        // Redraw after the focus has moved on, then put it back where it went.
+        setTimeout(() => {
+          const a = document.activeElement, key = a && a.dataset && a.dataset.f != null ? `[data-f="${a.dataset.f}"][data-s="${a.dataset.s}"][data-k="${a.dataset.k}"]` : '';
+          render();
+          if (key) document.querySelector(key)?.focus();
+        }, 0);
+      } else f[d.k] = t.value;
+    }
+  } catch (err) { say(err.message, true); }
+});
+
+api('/api/briefing').then(r => r.json()).then(info => { INFO = info; render(); }).catch(e => say(e.message, true));
+</script>
+</body>
+</html>

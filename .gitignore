@@ -66,3 +66,7 @@ vsfg7-iff-roster.json.tmp
 
 # Command's background static: local recording, licence unknown, never commit
 command_static.ogg
+
+# Briefing page: saved briefs (they name every enemy unit) and tail numbers
+briefs/
+briefing-roster.json
