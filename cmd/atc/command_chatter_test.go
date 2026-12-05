@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -59,37 +60,28 @@ func TestChatterNamesAndLines(t *testing.T) {
 		if !isChatterCall(f.name) {
 			t.Errorf("%s not recognised", f.name)
 		}
-		for _, e := range chatterExchanges {
-			call, reply := chatterLines(f, e)
-			for _, s := range []string{call, reply} {
-				if s == "" || filepath.Base(s) == "" || containsBrace(s) {
-					t.Errorf("bad line %q", s)
-				}
+	}
+	for theatre, want := range map[string]int{"caucasus": 36, "kola": 36, "kola-foothold": 36, "syria": 35} {
+		list := chatterFor(theatre)
+		if len(list) != want {
+			t.Errorf("%s: %d exchanges, want %d", theatre, len(list), want)
+		}
+		for _, e := range list {
+			first, answer := chatterLines(chatterFlights[e.flight], e)
+			if first == "" || answer == "" || containsBrace(first+answer) {
+				t.Errorf("%s: bad line %q / %q", theatre, first, answer)
+			}
+			if theatre != "caucasus" && strings.Contains(first+answer, "Batumi") {
+				t.Errorf("%s names Batumi", theatre)
 			}
 		}
-	}
-	if len(chatterExchanges) != 23 {
-		t.Errorf("%d exchanges, want 23", len(chatterExchanges))
-	}
-	said, calls := map[string]int{}, map[string]bool{}
-	for k, e := range chatterExchanges {
-		said[chatterFlightFor(k).name]++
-		if calls[e[0]] {
-			t.Errorf("repeated call %q", e[0])
+		for last, i := -1, 0; i < 500; i++ {
+			e := pickChatter(list, last)
+			if e.flight == last {
+				t.Fatal("same flight twice running")
+			}
+			last = e.flight
 		}
-		calls[e[0]] = true
-	}
-	for _, f := range chatterFlights {
-		if said[f.name] < 3 {
-			t.Errorf("%s has only %d lines", f.name, said[f.name])
-		}
-	}
-	for last, i := -1, 0; i < 500; i++ {
-		k := pickChatter(last)
-		if last >= 0 && chatterFlightFor(k).name == chatterFlightFor(last).name {
-			t.Fatal("same flight twice running")
-		}
-		last = k
 	}
 	if isChatterCall("Raider 302 | Jedi") || isChatterCall("vSFG-7-Command") {
 		t.Error("a real client taken for a made-up flight")

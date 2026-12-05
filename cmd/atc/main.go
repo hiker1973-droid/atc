@@ -888,7 +888,7 @@ func run(cmd *cobra.Command, args []string) error {
 
 		if flagCommandChatter && !redSide() {
 			srsHost, srsPort, _ := net.SplitHostPort(flagSRSAddr)
-			go runCommandChatter(ctx, apiKey, cmdFreq, flagCommandName, commandVoice(flagCommandVoice), srsHost, srsPort, flagExternalAudio)
+			go runCommandChatter(ctx, apiKey, flagMap, cmdFreq, flagCommandName, commandVoice(flagCommandVoice), srsHost, srsPort, flagExternalAudio)
 		}
 		commandLoop(ctx, flagSRSAddr, cmdFreq, flagCommandName, apiKey, flagEAMPassword, flagCommandVoice, flagExternalAudio, tracker, store)
 		return nil
