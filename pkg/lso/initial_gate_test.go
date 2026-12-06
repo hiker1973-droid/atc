@@ -68,3 +68,38 @@ func TestCaseIIStraightInIsTracked(t *testing.T) {
 		t.Errorf("other jet case %d, want 2", got)
 	}
 }
+
+func histJet(tr *Tracker, cs string, legs ...[3]float64) {
+	// each leg: trackRel, aft (nm), seconds
+	t0 := time.Date(2026, 12, 5, 19, 0, 0, 0, time.UTC)
+	if tr.hist == nil {
+		tr.hist = make(map[string][]patSample)
+	}
+	at := t0
+	for _, l := range legs {
+		for i := 0; i < int(l[2]); i++ {
+			tr.hist[cs] = append(tr.hist[cs], patSample{at: at, aft: l[1] * mPerNm, trackRel: l[0]})
+			at = at.Add(time.Second)
+		}
+	}
+}
+
+// Initial, break, downwind, then a wide 180 rolling out 2 nm astern (Raider 035,
+// Foothold 2026-12-05 19:10): the roll-out looks like an initial, but he has
+// flown the pattern, so the groove is open.
+func TestWideRollOutKeepsTheGrooveOpen(t *testing.T) {
+	tr := NewTracker(NimitzParams())
+	histJet(tr, "Raider 035", [3]float64{0, 3, 30}, [3]float64{180, 0, 60}, [3]float64{0, 2, 20})
+	if !tr.downwindSinceInitial("Raider 035") {
+		t.Error("a wide roll-out after a downwind closed the groove")
+	}
+}
+
+// A downwind first, then a long run up the wake, is still not a pass.
+func TestDownwindThenLongInitialStillBlocks(t *testing.T) {
+	tr := NewTracker(NimitzParams())
+	histJet(tr, "Raider 319", [3]float64{180, 0, 60}, [3]float64{0, 3, 60})
+	if tr.downwindSinceInitial("Raider 319") {
+		t.Error("an initial after the downwind should still block")
+	}
+}
