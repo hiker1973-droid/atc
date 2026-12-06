@@ -31,6 +31,8 @@ PW, PH = 840, 520
 RANGE = 30  # NM the views reach
 YEL, GRN, RED, WHITE, MUTED = pc.YEL, pc.GRN, pc.RED, pc.WHITE, pc.MUTED
 PLATFORM_FT = 5000
+PLATFORM_NM = 12  # DimOn Case III approach kneeboard: passing 5,000 ft at 12 NM
+LEVEL_FT, LEVEL_NM = 1200, 10  # and 1,200 ft by 10 NM, level until the glideslope
 PLANNED = True  # the tracking guide (the planned pattern, faded) is drawn under the real track (operator 2026-11-07: "show the tracking guide like our sample and put it with his real track")
 GS_DEG = 3.5
 
@@ -132,7 +134,7 @@ def stack_view(rec, mates, brc, name, carrier=None):
         gy = (r1_[1] + r2_[1]) / 2
         s.append('<g opacity=".6">' + '<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="%.1f" fill="none" stroke="#58a6ff" stroke-width="1.6" stroke-dasharray="5 4"/>' % (
             min(r1_[0], r2_[0]), gy - k, abs(r1_[0] - r2_[0]), 2 * k, k) + pc.poly([pt(radial, g_hold - 1), pt(radial, 0.5)], YEL, 2, "8 5"))
-        for nm_, lab_ in ((g_hold - 1, "commence"), (14, "platform"), (8, "dirty up"), (3, "Paddles")):
+        for nm_, lab_ in ((g_hold - 1, "commence"), (PLATFORM_NM, "platform"), (8, "dirty up"), (3, "Paddles")):
             gx_, gy_ = pt(radial, nm_)
             s.append('<circle cx="%.1f" cy="%.1f" r="3.5" fill="%s"/>' % (gx_, gy_, YEL) + pc.text(gx_, gy_ + 70, "%s %d NM" % (lab_, nm_), 11, "#c9d1d9", "middle"))
         s.append("</g>")
@@ -187,8 +189,13 @@ def commence_view(rec, mates, name):
         s.append('<g opacity=".6">')
         for off_, col_ in ((0.5, YEL), (0.0, GRN), (-0.7, RED)):
             s.append(pc.poly([(px(0), py(0)), (px(17), py(gs_at(17, off_)))], col_, 1.5, "5 4"))
-        s.append(pc.poly([(px(g_hold), py(g_ang * 1000)), (px(g_hold - 1), py(PLATFORM_FT)), (px(g_cross), py(PLATFORM_FT))] + [(px(d), py(gs_at(d))) for d in (12, 8, 3, 0)], "#ffffff", 2.2, "7 5"))
-        s.append(pc.text(px(16.5), py(gs_at(17)) - 10, "3.5 deg glideslope", 12, GRN, "end") + pc.text(px(g_cross) + 6, py(PLATFORM_FT) + 16, "platform 5,000 ft", 11, "#c9d1d9", "start"))
+        # the DimOn Case III approach kneeboard: commence at 20 NM, 5,000 ft at the platform (12 NM), 1,200 ft by 10 NM,
+        # level at 1,200 until the 3.5 degree glideslope picks it up near 3 NM, then down to the ship (operator 2026-12-06)
+        g_level = LEVEL_FT / gs_at(1.0)
+        s.append(pc.poly([(px(g_hold), py(g_ang * 1000)), (px(g_hold - 1), py(g_ang * 1000)), (px(PLATFORM_NM), py(PLATFORM_FT)), (px(LEVEL_NM), py(LEVEL_FT)),
+                          (px(g_level), py(LEVEL_FT)), (px(0), py(0))], "#ffffff", 2.2, "7 5"))
+        s.append(pc.text(px(16.5), py(gs_at(17)) - 10, "3.5 deg glideslope", 12, GRN, "end") + pc.text(px(PLATFORM_NM) + 8, py(PLATFORM_FT) - 10, "platform 5,000 ft", 11, "#c9d1d9", "start")
+                 + pc.text(px(LEVEL_NM) + 8, py(LEVEL_FT) - 10, "1,200 ft by 10 NM", 11, "#c9d1d9", "start"))
         s.append("</g>")
     tr = rec.get("track") or []
     com_t = rec["commence"].timestamp() if rec.get("commence") else None
