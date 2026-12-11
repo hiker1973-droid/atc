@@ -191,8 +191,8 @@ CARDS = os.path.join(CACHE, "cards")      # kneeboard renders, only used to feed
 LOGO = os.path.join(os.path.dirname(PACKET), "vsfg7_patch.png")
 NK.set_logo(LOGO, "circle")
 
-VER = "v1.53"
-DATE = "5 DEC 2026"   # release date of VER - change it together with VER
+VER = "v1.54"
+DATE = "11 DEC 2026"   # release date of VER - change it together with VER
 STAMP = "%s  ·  %s" % (VER, DATE)
 
 EYE_ALL = "vSFG-7  ·  SKYEYE ATC  ·  HORNET + VIPER"
@@ -1381,9 +1381,9 @@ def c18_tower_calls():
     NK.band(c, "ANY TIME")
     c.kv([
         ("say again", "your last call, 2 min"),
-        ("wind check  /  say altimeter", "wind and altimeter"),
+        ("wind check  /  say altimeter  /  which runway is active", "runway, wind, altimeter"),
         ("radar check", "angels, range, bearing"),
-        ("radio check  /  checking in  /  green jet", "loud and clear"),
+        ("radio check  /  radio ops check  /  checking in  /  green jet", "loud and clear"),
         ("hung ordnance", "straight in, dearm"),
         ("mayday  /  pan pan  /  emergency  (+ runway NN)", "runway is yours - the one you name"),
         ("N souls on board, fuel state", "crash crew standing by"),

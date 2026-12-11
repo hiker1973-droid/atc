@@ -7,6 +7,12 @@ Paddles · Off the boat · Command · Hitman 1-1 / 2-1 · Cleared hot? · Range 
 Overlord Actual · Texaco · Darkstar · GCI calls · **Combat calls** · A full sortie · Airfield ATC ·
 Tower radios · Syria towers · Departure · Arrival · Tower calls · **Multi-ship** · No answer?
 
+## v1.54 (11 DEC 2026) - radio ops check, active runway
+
+Follows ddf3de8 (live on all three rigs 2026-12-11; not heard over SRS). Card 28: "radio ops check" with radio check,
+"which runway is active" with wind check. Phraseology v4.4 adds the same plus an Active runway row. The Bodo/Evenes
+misheard names are in DISCORD_POST.md only (the packet prints no Kola towers).
+
 ## v1.53 (5 DEC 2026) - negative visual no longer climbs; sources card
 
 Case II "negative visual" now says "at or below one thousand two hundred" (a jet at 800 ft is not told to climb). New

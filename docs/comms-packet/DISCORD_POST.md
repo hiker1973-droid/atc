@@ -1,17 +1,17 @@
 <!--
-Release post for vSFG-7_SkyEye_ATC_Comms_v1.52.pdf (4 DEC 2026): Case II recovery. Not heard over SRS at post time.
+Release post for vSFG-7_SkyEye_ATC_Comms_v1.54.pdf + vSFG7_ATC_Phraseology_v4.4.pdf (11 DEC 2026): new tower calls,
+Bodo/Evenes misheard names. Live on all three rigs (ddf3de8). Not heard over SRS at post time.
 Do not tag VMFA 225 or 421st FS. Earlier posts are in git history.
-Paste everything below the line into Discord, then attach the PDF.
+Paste everything below the line into Discord, then attach both PDFs.
 -->
 ---
-**AI ATC: Case II is in**
+**AI ATC: Comms Packet v1.54 and Phraseology v4.4**
 
-Day recoveries with a ceiling of **1,000 - 2,999 ft** and **5 nm** or more are now flown as Case II:
-• Marking moms: hold **behind the ship** (BRC + 180), angels 6 and up, DME = angels + 15, with an approach time
-• **Commencing** at your time: descend to platform, then *"Marshal, ... see you at ten"*
-• Marshal: *"report three mile initial"*, then Paddles and the normal Case I pattern
-• Can't see the ship? *"Marshal, ... negative visual"* (or *"clara ship"*) and your jet goes straight in like Case III
+**Kola towers: Bodo and Evenes**
+Some calls to these two got no reply because the field name was being misheard. The towers now recognise those mishearings, so just call *"Bodo Tower"* or *"Evenes Tower"* as normal.
 
-**Case III** is now ceiling under 1,000 ft, vis under 5 nm, or night.
+**New calls (all towers)**
+• *"Radio ops check"* now gets a radio check reply
+• *"Which runway is active?"* or *"Repeat, active runway?"* now gets the runway, wind and altimeter
 
-Comms Packet **v1.52** attached, Case II is **card 9A**. New and not flown yet, so tell us what sounds wrong.
+Live on all servers. Not flown yet. If a tower ignores you or answers "say again" to a good call, post your callsign, field and rough time here.

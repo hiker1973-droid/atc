@@ -7,6 +7,12 @@
  },
  {
   "role": "tower",
+  "say": "Batumi Tower, Raider 1-1, radio ops check.",
+  "tower": "Batumi Tower",
+  "want": "radio_check"
+ },
+ {
+  "role": "tower",
   "say": "Batumi Tower, Raider 1-1, comm check.",
   "tower": "Batumi Tower",
   "want": "radio_check"
@@ -266,6 +272,18 @@
  {
   "role": "tower",
   "say": "Batumi Tower, Raider 1-1, say altimeter.",
+  "tower": "Batumi Tower",
+  "want": "wind_check"
+ },
+ {
+  "role": "tower",
+  "say": "Batumi Tower, Raider 1-1, which runway is active.",
+  "tower": "Batumi Tower",
+  "want": "wind_check"
+ },
+ {
+  "role": "tower",
+  "say": "Batumi Tower, Raider 1-1, repeat, active runway.",
   "tower": "Batumi Tower",
   "want": "wind_check"
  },

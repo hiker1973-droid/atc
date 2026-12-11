@@ -28,8 +28,8 @@ import pymupdf
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
-VER = "v4.3"
-DATE = "5 DEC 2026"          # change together with VER
+VER = "v4.4"
+DATE = "11 DEC 2026"          # change together with VER
 OUT_NAME = "vSFG7_ATC_Phraseology_%s.pdf" % VER
 DESKTOP_COPY = r"C:\Users\afhin\OneDrive\Desktop\SKYEYE ATC Dev\Documentation"
 # vSFG-7 patch (operator 2026-10-22: "use this logo and update anything we have future").
@@ -62,7 +62,7 @@ def f3(x):
 # Table rows: (intent, what the pilot says - alternatives split by "  /  ", the response,
 # the intent the test checks). Each alternative is said as "<address>, Raider 1-1, <alt>."
 TOWER_GROUND = [
-    ("Comm / Radio check", "radio check  /  comm check  /  how copy  /  green jet", "Loud and clear", "radio_check"),
+    ("Comm / Radio check", "radio check  /  radio ops check  /  comm check  /  how copy  /  green jet", "Loud and clear", "radio_check"),
     ("Request startup", "request startup", "Startup approved", "startup"),
     ("Request taxi", "request taxi  /  ready to taxi", "Taxi to RWY XX, hold short", "taxi"),
     ("Holding short", "holding short  /  at the hold  /  holding", "Line up and wait, then cleared for takeoff", "holding_short"),
@@ -99,7 +99,8 @@ TOWER_FLIGHT = [
 ]
 TOWER_ANYTIME = [
     ("Say again", "say again", "Repeats your last call (2 min)", "say_again"),
-    ("Wind / altimeter", "wind check  /  say altimeter", "Wind and altimeter", "wind_check"),
+    ("Wind / altimeter", "wind check  /  say altimeter", "Runway, wind and altimeter", "wind_check"),
+    ("Active runway", "which runway is active  /  repeat, active runway", "Runway, wind and altimeter", "wind_check"),
     ("Radar check", "radar check", "Angels, range, bearing", "radar_check"),
     ("Hung ordnance", "hung ordnance", "Straight in, dearm at the end", "hung"),
     ("Emergency", "mayday mayday mayday  /  pan pan  /  declaring emergency, request runway NN",
