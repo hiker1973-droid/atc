@@ -336,6 +336,9 @@ type Tracker struct {
 	earlyBalls []earlyBall
 	// finishedAt is when each jet's last pass ended: a ball call just after it is not for the next pass.
 	finishedAt map[string]time.Time
+	// lastPassEnd is when each jet's last pass ended, kept for recentPassWindow: a jet that has just flown a pass
+	// (bolter, wave-off) is already in the pattern, and its history is wiped at each pass.
+	lastPassEnd map[string]time.Time
 }
 
 type earlyBall struct {
@@ -349,6 +352,11 @@ const earlyBallWindow = 90 * time.Second
 
 // afterPassBallS is how long after a pass ends a ball call naming that jet is ignored (a late or wingman call).
 const afterPassBallS = 20 * time.Second
+
+// recentPassWindow: a jet that finished a pass this recently skips the Case I downwind gate. Its history was wiped at
+// the end of that pass, so a short bolter pattern ending in a long straight-in looked like a run up the initial
+// (Raider 035, Day 2026-12-10 19:37: DCS wire 2, never tracked).
+const recentPassWindow = 10 * time.Minute
 
 // promptMinAstern is how close in "call the ball" is still worth saying: inside this the jet is about to land.
 const promptMinAstern = 400.0
@@ -462,7 +470,7 @@ func (t *Tracker) Update(callsign, model string, s Ship, smp Sample) Call {
 		// 2026-11-29 11:11: groove call and a graded wave-off on his 3 mile
 		// initial), so no pass starts until he has flown downwind.
 		if t.caseFor(callsign) != 3 {
-			if !t.downwindSinceInitial(callsign) {
+			if end, ok := t.lastPassEnd[callsign]; !(ok && smp.At.Sub(end) < recentPassWindow) && !t.downwindSinceInitial(callsign) {
 				return ""
 			}
 		}
@@ -918,6 +926,10 @@ func (t *Tracker) finish(p *Pass) {
 			t.finishedAt = make(map[string]time.Time)
 		}
 		t.finishedAt[p.Callsign] = p.samples[len(p.samples)-1].at
+		if t.lastPassEnd == nil {
+			t.lastPassEnd = make(map[string]time.Time)
+		}
+		t.lastPassEnd[p.Callsign] = p.samples[len(p.samples)-1].at
 	}
 	delete(t.prev, p.Callsign)
 	if p.outcome == "trap" && len(p.samples) > 0 {

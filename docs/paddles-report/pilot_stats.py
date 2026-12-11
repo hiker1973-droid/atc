@@ -54,7 +54,8 @@ def stats(plist):
     """Numbers for one pilot's passes (oldest first)."""
     scored = [x for x in (gp.points(p) for p in plist) if x is not None]
     traps = [p for p in plist if p["outcome"] == "trap"]
-    bolters = [p for p in plist if p["outcome"] == "bolter"]
+    # A foul-deck wave-off is not a failure to board, even when the pass was logged as a bolter.
+    bolters = [p for p in plist if p["outcome"] == "bolter" and gp.board_key(p) != "WOFD"]
     wos = [p for p in plist if p["outcome"] == "wave off" and gp.board_key(p) != "WOFD"]
     last10 = [x for x in (gp.points(p) for p in plist[-10:]) if x is not None]
     wires = [p for p in traps if p.get("wire")]

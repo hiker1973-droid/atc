@@ -487,7 +487,7 @@ def build(ev, start, end, rigs, out_path, sample=False, problems=(), board=None)
     passes = ev["pass"]
     real = [p for p in passes if p["outcome"] in ("trap", "bolter", "wave off")]
     traps = [p for p in real if p["outcome"] == "trap"]
-    bolters = [p for p in real if p["outcome"] == "bolter"]
+    bolters = [p for p in real if p["outcome"] == "bolter" and board_key(p) != "WOFD"]  # a foul-deck wave-off is not a failure to board
     wos = [p for p in real if p["outcome"] == "wave off"]
     pts = [x for x in (grade_points(p) for p in real) if x is not None]
     wires = [p["wire"] for p in traps if p["wire"]]
