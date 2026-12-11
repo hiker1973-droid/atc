@@ -1462,7 +1462,8 @@ func ParseIntent(text string, towerCallsign string) *ATCRequest {
 		if strings.HasPrefix(lower, "tower,") || strings.HasPrefix(lower, "tower ") ||
 			strings.HasPrefix(lower, "traffic,") || strings.HasPrefix(lower, "traffic ") ||
 			callsignThenTowerRe.MatchString(lower) ||
-			addressedByFieldName(lower, primaryKey, aliases) {
+			addressedByFieldName(lower, primaryKey, aliases) ||
+			addressedByLooseName(lower, towerCallsign) {
 			isDirect = true
 		}
 	}
@@ -1662,7 +1663,11 @@ func ParseIntent(text string, towerCallsign string) *ATCRequest {
 		req.Type = RequestAltitude
 
 
-	case containsAny(lower, "radio check", "comm check", "comms check", "com check", "comcheck", "comp check", "how copy",
+	case activeRunwayRe.MatchString(lower):
+		// The wind check reply names the runway in use. Late in the switch, so
+		// a call that also carries a request still gets the request handled.
+		req.Type = RequestWindCheck
+	case containsAny(lower, "radio check", "radio ops check", "comm check", "comms check", "com check", "comcheck", "comp check", "how copy",
 		"checking in", "check in", "green jet", "engines running", "engines online"):
 		// A bare "checking in" is a first call with no request yet — answer it
 		// like a radio check ("loud and clear, go ahead") rather than "say

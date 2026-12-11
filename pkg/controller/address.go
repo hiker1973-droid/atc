@@ -1,6 +1,9 @@
 package controller
 
-import "strings"
+import (
+	"regexp"
+	"strings"
+)
 
 // fieldSpokenAliases are names pilots use for a field that can't be derived
 // from its tower callsign. They are added to towerKeywordAliases' list, so
@@ -32,6 +35,34 @@ var fieldSpokenAliases = map[string][]string{
 func extraFieldAliases(towerCallsign string) []string {
 	return fieldSpokenAliases[strings.ToLower(towerCallsign)]
 }
+
+// fieldTowerOnlyAliases are mishearings too loose to match on their own ("so",
+// "photo", "nasa"): they count only directly before "tower", "traffic" or
+// "ground", and only as whole words.
+//   - Bodo (ENBO): "Photo Tower" (Venom 021 repeatedly, Raider 303), "So
+//     Tower" and "Bolo Tower" were ignored on Foothold/Night 2026-12-10.
+//   - Evenes (ENEV): "Enneset", "Inneset", "Ennesa" and "NASA Tower", all
+//     Venom 207 on Foothold 2026-12-10.
+var fieldTowerOnlyAliases = map[string]*regexp.Regexp{
+	"bodo tower":   towerOnlyRe("photo", "so", "bolo"),
+	"evenes tower": towerOnlyRe("enneset", "inneset", "ennesa", "nasa"),
+}
+
+func towerOnlyRe(names ...string) *regexp.Regexp {
+	return regexp.MustCompile(`\b(?:` + strings.Join(names, "|") + `)\s+(?:tower|traffic|ground)\b`)
+}
+
+// addressedByLooseName reports whether lower holds one of this field's
+// tower-only mishearings.
+func addressedByLooseName(lower, towerCallsign string) bool {
+	re := fieldTowerOnlyAliases[strings.ToLower(towerCallsign)]
+	return re != nil && re.MatchString(lower)
+}
+
+// activeRunwayRe matches a question about the runway in use ("repeat, active
+// runway?", Venom 021 at Bodo 2026-12-10). The words must sit together, so
+// "taxi to the active runway" is still a taxi request.
+var activeRunwayRe = regexp.MustCompile(`\b(?:repeat|say|confirm|request|what is|what's)[\s,]+(?:the\s+)?active\b|\b(?:which|what) runway is (?:the )?active\b`)
 
 // addressedByFieldName reports whether a transmission opens with this field's
 // name, with or without "Tower", allowing for Whisper misspellings:
