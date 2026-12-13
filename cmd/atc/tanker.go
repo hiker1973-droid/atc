@@ -755,6 +755,7 @@ func startTanker(ctx context.Context, apiKey string, store *tacviewPositions, cf
 			cs := tankerCallsign(text)
 			return cs, tn.Response(text, cs)
 		})
+	go watchTankerAlt(ctx, apiKey, cfg) // tanker_alt.go: the mission's F10 altitude moves
 	log.Info().Float64("freq", cfg.FreqMHz).Str("name", cfg.Name).Str("tacview", cfg.Tacview).
 		Bool("store", store != nil).Msg("Tanker net starting")
 }
