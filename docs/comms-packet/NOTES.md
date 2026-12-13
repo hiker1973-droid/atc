@@ -7,6 +7,12 @@ Paddles · Off the boat · Command · Hitman 1-1 / 2-1 · Cleared hot? · Range 
 Overlord Actual · Texaco · Darkstar · GCI calls · **Combat calls** · A full sortie · Airfield ATC ·
 Tower radios · Syria towers · Departure · Arrival · Tower calls · **Multi-ship** · No answer?
 
+## v1.55 (13 DEC 2026) - tanker altitude moves
+
+Follows 7e6f74b (live on all three rigs + dev box 2026-12-13; not heard over SRS). Cards 17 (Texaco) and 18 (Shell): a 
+"Rough air?" rule - F10 > Tankers moves a tanker, which calls the move and the return on its own net. Phraseology v4.5 
+adds the same to the Tanker rules box.
+
 ## v1.54 (11 DEC 2026) - radio ops check, active runway
 
 Follows ddf3de8 (live on all three rigs 2026-12-11; not heard over SRS). Card 28: "radio ops check" with radio check,

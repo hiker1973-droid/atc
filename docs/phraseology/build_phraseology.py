@@ -28,8 +28,8 @@ import pymupdf
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
-VER = "v4.4"
-DATE = "11 DEC 2026"          # change together with VER
+VER = "v4.5"
+DATE = "13 DEC 2026"          # change together with VER
 OUT_NAME = "vSFG7_ATC_Phraseology_%s.pdf" % VER
 DESKTOP_COPY = r"C:\Users\afhin\OneDrive\Desktop\SKYEYE ATC Dev\Documentation"
 # vSFG-7 patch (operator 2026-10-22: "use this logo and update anything we have future").
@@ -742,7 +742,9 @@ def build():
         "One jet per basket: a held basket gets \"standby, basket occupied\" - it frees when that jet calls reform, "
         "or after 10 minutes. A bare \"ready pre-contact\" counts when you are the only jet on the tanker.",
         "Altitude and velocity come live from Tacview. SkyEye is radio only: DCS still needs the AI comms menu "
-        "Ready pre-contact before fuel flows."])
+        "Ready pre-contact before fuel flows.",
+        "Rough air: F10 > Tankers moves a tanker to a new altitude. The tanker calls the move and the return on its "
+        "own frequency; stay clear of the basket or boom until the track settles."])
 
     # 11. GCI
     syr = TH["syria"]

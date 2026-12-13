@@ -191,8 +191,8 @@ CARDS = os.path.join(CACHE, "cards")      # kneeboard renders, only used to feed
 LOGO = os.path.join(os.path.dirname(PACKET), "vsfg7_patch.png")
 NK.set_logo(LOGO, "circle")
 
-VER = "v1.54"
-DATE = "11 DEC 2026"   # release date of VER - change it together with VER
+VER = "v1.55"
+DATE = "13 DEC 2026"   # release date of VER - change it together with VER
 STAMP = "%s  ·  %s" % (VER, DATE)
 
 EYE_ALL = "vSFG-7  ·  SKYEYE ATC  ·  HORNET + VIPER"
@@ -971,6 +971,9 @@ def c16_texaco():
           "or after 10 minutes.", False)],
         [("Fuel won't flow?", True),
          ("SkyEye is radio only - DCS still needs the AI menu Ready pre-contact.", False)],
+        [("Rough air?", True),
+         ("F10 > Tankers moves a tanker to a new altitude. It calls the move and the return on its "
+          "own frequency - stay clear of the basket until the track settles.", False)],
     ])
     NK.band(c, "THE TANKERS", "Hornet presets")
     c.kv([("TEXACO 1-1  -  KC-130  ·  TACAN 51Y", "%s AM  ·  %s" % (TANKER_F, H_TANKER)),
@@ -1013,6 +1016,9 @@ def c16_shell():
           "when that jet calls reform, or after 10 minutes.", False)],
         [("Fuel won't flow?", True),
          ("SkyEye is radio only - DCS still needs the AI menu Ready pre-contact.", False)],
+        [("Rough air?", True),
+         ("F10 > Tankers moves a tanker to a new altitude. It calls the move and the return on its "
+          "own frequency - stay clear of the boom until the track settles.", False)],
     ])
     NK.band(c, "THE TANKERS", "Viper presets")
     c.kv([("SHELL 1-1  -  KC-135  ·  TACAN 61Y", "%s AM  ·  %s" % (SHELL_F, V_SHELL)),
