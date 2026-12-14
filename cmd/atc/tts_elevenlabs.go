@@ -86,14 +86,18 @@ const (
 	elHitman21 = "9JbYHzFp74No6NSJoI0w" // "George - Casual, Laid-Back", young American man (Hitman 2-1)
 	// elBrad is round 10's "command_3_Brad-calm-commanding", picked 2026-10-16 for
 	// Overlord Actual, who answers permission requests on Command's net.
-	elBrad = "d7KZ4gJXiEWKJV0PMsGG" // "Brad", American man, calm, commanding (Overlord Actual)
+	elBrad  = "d7KZ4gJXiEWKJV0PMsGG" // "Brad", American man, calm, commanding (Overlord Actual)
 	elRoger = "CwhRBWXzGAHq8TQ4Fs17" // "Roger" - Deckboss since 2026-11-22 (operator: "roger as Deckboss")
-	elEryn = "8tsLeAV5vPVuzCCvqbbU" // "Eryn - Confident Corporate Training American Female Voice" (library) - Command since 2026-11-08 (operator: "we need to change command to a female american", picked Eryn)
+	elEryn  = "8tsLeAV5vPVuzCCvqbbU" // "Eryn - Confident Corporate Training American Female Voice" (library) - Command since 2026-11-08 (operator: "we need to change command to a female american", picked Eryn)
 	// Picked 2026-12-02 from a fresh audition (operator: "Alexandra for command
 	// and chuck miler for deckboss"). Eryn and Roger retired from those roles.
 	elAlexandra = "3dzJXoCYueSQiptQ6euE" // "Alexandra - Confident, Clear and Steady", American woman (Command)
-	elChuck     = "HIGUfNOdjuWQwwapnTRW" // "Chuck Miller - Deep, Raspy, American" (Deckboss)
-	elHank = "KvaCHcJoMXfOzwtsULOZ" // American man, 38, gruff, rugged, calm (Deckboss until 2026-10-15)
+	elChuck     = "HIGUfNOdjuWQwwapnTRW" // "Chuck Miller - Deep, Raspy, American" (Deckboss 2026-12-02 .. 2026-12-14)
+	// Operator 2026-12-14: "I need a more stern deckboss voice" -> picked clip 5 of the
+	// stern audition ("George for deckboss"). Library "George - War-torn Seargant",
+	// saved in the account as "Admiral Action - Military Man".
+	elGeorgeSergeant = "GLSWsaquVBsIPLPPRi2s" // Deckboss since 2026-12-14
+	elHank           = "KvaCHcJoMXfOzwtsULOZ" // American man, 38, gruff, rugged, calm (Deckboss until 2026-10-15)
 )
 
 // elFlash is ElevenLabs' cheaper model, about half the credits a character.
@@ -139,8 +143,10 @@ func elPaddles(id string) elevenVoice {
 // Tempo 1.10 since 2026-11-27 (operator: "speed up deckboss speech by 10%
 // (you can leave BRC where it is at)"): exact ffmpeg speed-up, pitch kept;
 // speakWithSlowBRC renders the BRC digits without it.
+// Stability 0.8 / style 0.05 since 2026-12-14 (stern: steady, flat, no flourish),
+// the settings of the picked audition clip; was 0.35 / 0.5.
 func elDeckboss(id string) elevenVoice {
-	return elevenVoice{ID: id, Name: "Deckboss", Stability: 0.35, Style: 0.5, Speed: 1.05, Model: "eleven_multilingual_v2", Tempo: 1.10}
+	return elevenVoice{ID: id, Name: "Deckboss", Stability: 0.8, Style: 0.05, Speed: 1.05, Model: "eleven_multilingual_v2", Tempo: 1.10}
 }
 
 const (

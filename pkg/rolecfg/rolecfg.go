@@ -122,7 +122,7 @@ var Defaults = map[string]string{
 	"tanker2-freq": "0", "tanker2-name": "Texaco-3-1", "tanker2-voice": "verse", "elevenlabs-tanker2-voice": "nPczCjzI2devNBz1zQrb",
 	"gci-freq": "264", "gci-callsign": "Darkstar", "gci-voice": "shimmer", "elevenlabs-gci-voice": "vChnJZ1Cu89g2XXumPfT",
 	"marshal-freq": "0", "marshal-voice": "ballad", "elevenlabs-marshal-voice": "ljX1ZrXuDIIRVcmiVSyR",
-	"deckboss-freq": "0", "deckboss-voice": "shimmer", "elevenlabs-deckboss-voice": "HIGUfNOdjuWQwwapnTRW",
+	"deckboss-freq": "0", "deckboss-voice": "shimmer", "elevenlabs-deckboss-voice": "GLSWsaquVBsIPLPPRi2s",
 	"lso-freq": "128.3", "lso-name": "Paddles", "lso-voice": "ash", "elevenlabs-paddles-voice": "d7KZ4gJXiEWKJV0PMsGG",
 	"tts-voice": "nova", "elevenlabs-tower-voice": "", "tts-speed": "1.2",
 }

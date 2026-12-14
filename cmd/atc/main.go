@@ -268,8 +268,8 @@ func newRootCommand() *cobra.Command {
 	f.StringVar(&flagElevenGroundVoice, "elevenlabs-ground-voice", "",
 		"ElevenLabs voice ID for the tower's Ground position (parking spots, taxi routes, at Senaki); \"\" = the tower's own voice (operator 2026-10-16: Ground, Tower and Traffic one voice)")
 	f.StringVar(&flagElevenMarshalVoice, "elevenlabs-marshal-voice", elDeckboss11, "ElevenLabs voice ID for Marshal (default Michael, operator 2026-11-22; was Rolando)")
-	f.StringVar(&flagElevenDeckbossVoice, "elevenlabs-deckboss-voice", elChuck,
-		"ElevenLabs voice ID for Deckboss (default Chuck Miller, operator 2026-12-02; every theatre)")
+	f.StringVar(&flagElevenDeckbossVoice, "elevenlabs-deckboss-voice", elGeorgeSergeant,
+		"ElevenLabs voice ID for Deckboss (default George, stern, operator 2026-12-14; every theatre)")
 	f.StringVar(&flagJTACRadioIntensity, "jtac-radio-intensity", "field",
 		"Radio effect for the JTAC: light, medium, heavy, extreme, or field (a manpack FM set on the ground: narrow band, heavy hiss)")
 	f.BoolVar(&flagATISBroadcast, "atis-broadcast", false,
