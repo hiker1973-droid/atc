@@ -1063,12 +1063,13 @@ func (c *ATCComposer) CommandFuelState(callsign string, fuelState float64) strin
 // DeckbossUnderTension — aircraft on cat, under tension. Deckboss does not
 // call the shot: the launch is the shooter's, so the ack tells the pilot to
 // run the engines up and wait for the shooter's signal rather than issuing a
-// "clear to launch" from the radio.
+// "clear to launch" from the radio. Operator 2026-12-14: every under-tension
+// ack ends "roll it out and spin it up, shooter's discretion".
 func (c *ATCComposer) DeckbossUnderTension(callsign string, catNum int) string {
 	cat := numberWord(catNum)
 	return pick([]string{
-		fmt.Sprintf("%s, Deckboss, under tension cat %s, spin it up, shooter's discretion.", callsign, cat),
-		fmt.Sprintf("%s, Deckboss, copy under tension, go gates, shooter's discretion.", callsign),
+		fmt.Sprintf("%s, Deckboss, under tension cat %s, roll it out and spin it up, shooter's discretion.", callsign, cat),
+		fmt.Sprintf("%s, Deckboss, copy under tension, roll it out and spin it up, shooter's discretion.", callsign),
 	})
 }
 

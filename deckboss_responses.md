@@ -61,8 +61,8 @@ The Tacview path is also idempotent per callsign: a pilot who re-checks in gets 
 Pilot reports they're spotted and ready. Deckboss confirms tension. Accepts both `ready cat X` (standard carrier pre-tension call) and `tension cat X` (shooter-side phrasing). The `shoot` shortcut collapses the under-tension call into one word — pilot just says `Deckboss, Raider XX, shoot` and Deckboss fires the §2 ack, then the §2a cat-clear timer. Cat number sourced from §1 assignment if present, otherwise parsed from the transmission, otherwise generic ack.
 
 **Responses (`DeckbossUnderTension`):**
-1. `{CALLSIGN}, Deckboss, under tension cat {CAT}, spin it up, shooter's discretion.`
-2. `{CALLSIGN}, Deckboss, copy under tension, go gates, shooter's discretion.`
+1. `{CALLSIGN}, Deckboss, under tension cat {CAT}, roll it out and spin it up, shooter's discretion.`
+2. `{CALLSIGN}, Deckboss, copy under tension, roll it out and spin it up, shooter's discretion.` (also the no-cat-number fallback; 2026-12-14)
 
 Deckboss does **not** call the shot (changed 2026-08-06). The launch belongs to the shooter, so the ack tells the pilot to run the engines up and go on the shooter's signal — no "clear to launch" from the radio. Variant 2 carries no cat number, which is fine: the cat was already named in the §1 assignment.
 

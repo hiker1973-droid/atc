@@ -353,7 +353,7 @@ func deckbossLoop(ctx context.Context, srsAddr string, freqMHz float64, apiKey, 
 				}(callsign)
 			} else {
 				// Couldn't parse a cat number from the call — generic ack
-				transmit(fmt.Sprintf("%s, Deckboss, copy under tension.", callsign))
+				transmit(fmt.Sprintf("%s, Deckboss, copy under tension, roll it out and spin it up, shooter's discretion.", callsign))
 			}
 
 		case containsAny(lower, "requesting brc", "request the brc", "requesting the brc", "need brc", "need the brc", "give me the brc", "say the brc", "requesting bearing", "say brc", "request brc", "brc check", "check brc", "what's brc", "what is brc", "say bearing", "current brc", "current bearing", "current vrc", "say vrc", "check vrc"):

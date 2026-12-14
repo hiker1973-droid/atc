@@ -174,7 +174,7 @@ most intents are treated as a radio echo and dropped.
 | Intent | Say | What happens |
 |---|---|---|
 | Check in for launch | `"...request taxi"`, `"green jet"` | Assigned a cat (1–4) or queued in the conga line |
-| Tensioned, ready | `"...under tension cat 3"`, `"ready cat 3"`, `"shoot"` | Under-tension ack — spin it up, the shooter fires you |
+| Tensioned, ready | `"...under tension cat 3"`, `"ready cat 3"`, `"shoot"` | Under-tension ack — roll it out and spin it up, the shooter fires you |
 | Tension confirmed | `"...tension"` | Silent — you launch |
 | Airborne | `"...airborne"`, `"clear of traffic"` | `"copy airborne"` — optional, your cat was already freed |
 | Bolter pattern | `"...remain in bolter pattern"` | Ack + handoff to LSO |
@@ -194,7 +194,7 @@ courtesy, not something the queue is waiting on.
 > Pilot: *"Deckboss, Raider 1-1, request taxi."*
 > Deckboss: *"Raider 1-1, Deckboss, cleared to cat two."*
 > Pilot: *"Deckboss, Raider 1-1, under tension cat two."*
-> Deckboss: *"Raider 1-1, Deckboss, under tension cat two, spin it up, shooter's discretion."*
+> Deckboss: *"Raider 1-1, Deckboss, under tension cat two, roll it out and spin it up, shooter's discretion."*
 > (shooter fires you — no radio call)
 > Deckboss: *"Raider 1-2, Deckboss, cat two is clear."*  (10s later, to the next pilot up)
 > Pilot: *"Deckboss, Raider 1-1, airborne."*

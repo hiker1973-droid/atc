@@ -152,7 +152,7 @@ JTAC = [
 ]
 DECKBOSS = [
     ("Check in for launch", "request taxi  /  green jet", "Cleared to cat N, or the conga line", "taxi"),
-    ("Ready on cat", "ready cat N  /  shoot", "Under tension, spin it up", "tension"),
+    ("Ready on cat", "ready cat N  /  shoot", "Under tension, roll it out and spin it up", "tension"),
     ("Airborne", "airborne", "Push Marshal 306.3", "airborne"),
     ("BRC", "say BRC", "Mother's BRC, magnetic", "brc"),
     ("Pushing Marshal", "pushing Marshal", "Short ack", "push"),
@@ -661,7 +661,7 @@ def build():
     d.dialogue([("Pilot", "Deckboss, Raider 1-1, request taxi."),
                 ("Deck", "Raider 1-1, Deckboss, cleared to cat two."),
                 ("Pilot", "Deckboss, Raider 1-1, ready cat two."),
-                ("Deck", "Raider 1-1, Deckboss, under tension cat two, spin it up, shooter's discretion."),
+                ("Deck", "Raider 1-1, Deckboss, under tension cat two, roll it out and spin it up, shooter's discretion."),
                 ("Pilot", "Raider 1-1, airborne."),
                 ("Deck", "Raider 1-1, Deckboss, copy airborne, push Marshal, three zero six point three.")])
 
