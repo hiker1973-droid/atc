@@ -213,6 +213,10 @@ const (
 	marshalAbeam
 	// marshalNoVisual is a Case II jet that cannot see the ship (marshal_case2.go).
 	marshalNoVisual
+	// marshalEmergency / marshalEmergencyCancel: an emergency or straight-in
+	// request, and its cancellation (marshal_emergency.go).
+	marshalEmergency
+	marshalEmergencyCancel
 )
 
 // pushTimeRequestRe is a request for the Case III approach time. A readback
@@ -299,6 +303,9 @@ var unlabelledMarkingMomRe = regexp.MustCompile(`\b\d{3} for \d{1,3}\b`)
 // the DME report, and a BRC word inside a marking-mom's call is still a
 // check-in.
 func classifyMarshalCall(lower string, fuelState float64) marshalIntent {
+	if in := classifyMarshalEmergency(lower); in != marshalNone {
+		return in
+	}
 	flat := marshalFlat(lower)
 	switch {
 	case containsAny(lower, "radio check", "comm check", "comms check", "com check", "comp check", "comcheck", "how copy"):
@@ -755,6 +762,9 @@ func handleMarshalCall(text, callsign string, stack *state.MarshalStack, comp *c
 			cs = unaddressedApproachCallsign(text, time.Now()) // marshal_case3.go
 		}
 		if cs == "" {
+			cs = unaddressedEmergencyCallsign(text) // marshal_emergency.go
+		}
+		if cs == "" {
 			if asked, fuel := pendingStateAnswer(text, time.Now()); asked != "" {
 				// The answer to "say state" with the address garbled (marshal_recent.go).
 				log.Info().Str("callsign", asked).Str("text", text).Msg("Marshal: state answer without the address - accepted")
@@ -1138,6 +1148,16 @@ func handleMarshalCall(text, callsign string, stack *state.MarshalStack, comp *c
 			log.Info().Str("callsign", callsign).Time("eat", eat).Msg("Marshal: Case 3 push time")
 			transmit(comp.MarshalPushTime(say, eat.Minute()))
 		}
+
+	case marshalEmergency:
+		again := markEmergencyStraightIn(callsign, time.Now())
+		log.Warn().Str("callsign", callsign).Str("text", text).Bool("again", again).Msg("Marshal: emergency - cleared straight in, Paddles told")
+		transmit(comp.MarshalEmergency(say, atcCtrl.ToMagnetic(atcCtrl.GetCarrierBRCFor(callsign)), again))
+
+	case marshalEmergencyCancel:
+		clearStraightIn(callsign)
+		log.Info().Str("callsign", callsign).Msg("Marshal: emergency cancelled")
+		transmit(comp.MarshalEmergencyCancel(say))
 
 	case marshalReadback:
 		log.Info().Str("callsign", callsign).Str("text", text).Msg("Marshal: readback")
