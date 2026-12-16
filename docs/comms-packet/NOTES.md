@@ -7,6 +7,15 @@ Paddles · Off the boat · Command · Hitman 1-1 / 2-1 · Cleared hot? · Range 
 Overlord Actual · Texaco · Darkstar · GCI calls · **Combat calls** · A full sortie · Airfield ATC ·
 Tower radios · Syria towers · Departure · Arrival · Tower calls · **Multi-ship** · No answer?
 
+## v1.56 (16 DEC 2026) - Marshal emergency
+
+Follows 581216a (live on all three rigs 2026-12-16; not heard over SRS). Card 8 gains an EMERGENCY band: "declaring
+emergency" (also mayday, pan pan, IFE, request straight in) -> "roger your emergency, you are number one, cleared straight
+in, BRC, contact paddles"; Paddles grades the straight-in; "cancel emergency" -> "copy, emergency cancelled". Card 4's
+Deckboss tension reply split over two rows (it overflowed since dd5b8b6). Phraseology v4.6 adds Emergency and Cancel
+emergency rows to the Marshal table (TestDocPhrases checks both). Discord post went out 2026-12-16 (msg
+1582776173530845217, VMFA-225 tagged), before the packet; the PDFs are not attached to it.
+
 ## v1.55 (13 DEC 2026) - tanker altitude moves
 
 Follows 7e6f74b (live on all three rigs + dev box 2026-12-13; not heard over SRS). Cards 17 (Texaco) and 18 (Shell): a 

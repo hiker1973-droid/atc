@@ -28,8 +28,8 @@ import pymupdf
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
-VER = "v4.5"
-DATE = "13 DEC 2026"          # change together with VER
+VER = "v4.6"
+DATE = "16 DEC 2026"          # change together with VER
 OUT_NAME = "vSFG7_ATC_Phraseology_%s.pdf" % VER
 DESKTOP_COPY = r"C:\Users\afhin\OneDrive\Desktop\SKYEYE ATC Dev\Documentation"
 # vSFG-7 patch (operator 2026-10-22: "use this logo and update anything we have future").
@@ -176,6 +176,8 @@ MARSHAL = [
     ("Coupled (Case III)", "coupled  /  command control", "Roger coupled  /  roger command control", "coupled"),
     ("Initial", "initial", "Contact paddles, good luck", "initial"),
     ("Clear (departure)", "clear seven miles", "Push Command 282.0", "clear"),
+    ("Emergency", "declaring emergency, emergency fuel  /  mayday  /  request straight in", "Roger your emergency, you are number one, cleared straight in, BRC, contact paddles (Paddles grades the straight-in)", "emergency"),
+    ("Cancel emergency", "cancel emergency", "Copy, emergency cancelled", "emergency_cancel"),
     ("Radar check", "radar check", "Angels, range, bearing from mother", "radar_check"),
     ("Radio check", "radio check", "Loud and clear", "radio_check"),
 ]

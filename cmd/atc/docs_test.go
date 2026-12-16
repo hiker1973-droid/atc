@@ -294,6 +294,7 @@ var marshalIntents = map[string]marshalIntent{
 	"platform": marshalPlatform, "pushing_command": marshalPushCommand, "initial": marshalInitial,
 	"check_in": marshalCheckIn, "needles": marshalNeedles, "coupled": marshalACLSReport,
 	"push_time": marshalPushTime, "readback": marshalReadback, "no_visual": marshalNoVisual,
+	"emergency": marshalEmergency, "emergency_cancel": marshalEmergencyCancel,
 }
 
 func jtacKind(lower string) string {

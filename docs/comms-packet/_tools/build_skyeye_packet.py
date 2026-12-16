@@ -191,8 +191,8 @@ CARDS = os.path.join(CACHE, "cards")      # kneeboard renders, only used to feed
 LOGO = os.path.join(os.path.dirname(PACKET), "vsfg7_patch.png")
 NK.set_logo(LOGO, "circle")
 
-VER = "v1.55"
-DATE = "13 DEC 2026"   # release date of VER - change it together with VER
+VER = "v1.56"
+DATE = "16 DEC 2026"   # release date of VER - change it together with VER
 STAMP = "%s  ·  %s" % (VER, DATE)
 
 EYE_ALL = "vSFG-7  ·  SKYEYE ATC  ·  HORNET + VIPER"
@@ -335,7 +335,8 @@ def c03_deckboss_flow():
         ("REQUEST TAXI", "\"Deckboss, Raider 1, request taxi\" - or green jet."),
         ("", "Reply: cleared to cat N, or join the conga line."),
         ("TENSION", "\"Deckboss, Raider 1, ready cat 2\" - or shoot."),
-        ("", "Reply: under tension, roll it out and spin it up, shooter's discretion."),
+        ("", "Reply: under tension, roll it out and spin it up,"),
+        ("", "shooter's discretion."),
         ("T + 10 s", "Your cat is freed; the next jet hears cat N is clear."),
         ("AIRBORNE", "\"Raider 1, airborne\" - no address needed."),
         ("", "Reply: copy airborne, push Marshal and its frequency."),
@@ -573,6 +574,18 @@ def c08_marshal_calls_stack():
         ("YOU", "Marshal, Raider 1, pushing command."),
         ("MARSHAL", "Raider 1, Union Marshal, cleared handoff to"),
         ("", "vSFG-7-Command, good day."),
+    ], split=150)
+    # cmd/atc/marshal_emergency.go (581216a, 2026-12-15): the jet goes on the straight-in
+    # list, so Paddles grades it like a Case III final.
+    NK.band(c, "EMERGENCY", "straight in, any case")
+    NK.steps(c, [
+        ("YOU", "Marshal, Raider 1, declaring emergency, emergency fuel."),
+        ("", "(also: mayday, pan pan, IFE, request straight in)"),
+        ("MARSHAL", "Raider 1, Union Marshal, roger your emergency, you are"),
+        ("", "number one, cleared straight in, BRC two, seven, five,"),
+        ("", "contact paddles.  Paddles grades the straight-in."),
+        ("YOU", "Marshal, Raider 1, cancel emergency."),
+        ("MARSHAL", "Raider 1, Union Marshal, copy, emergency cancelled."),
     ], split=150)
     NK.subtle(c, MSH_NOTE)
     return save(c, "08_marshal_calls_stack.jpg")

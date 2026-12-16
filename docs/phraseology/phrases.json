@@ -805,6 +805,30 @@
  },
  {
   "role": "marshal",
+  "say": "Marshal, Raider 1-1, declaring emergency, emergency fuel.",
+  "tower": "",
+  "want": "emergency"
+ },
+ {
+  "role": "marshal",
+  "say": "Marshal, Raider 1-1, mayday.",
+  "tower": "",
+  "want": "emergency"
+ },
+ {
+  "role": "marshal",
+  "say": "Marshal, Raider 1-1, request straight in.",
+  "tower": "",
+  "want": "emergency"
+ },
+ {
+  "role": "marshal",
+  "say": "Marshal, Raider 1-1, cancel emergency.",
+  "tower": "",
+  "want": "emergency_cancel"
+ },
+ {
+  "role": "marshal",
   "say": "Marshal, Raider 1-1, radar check.",
   "tower": "",
   "want": "radar_check"
