@@ -411,12 +411,25 @@ def military(page):
     return re.sub(r"<h2>(.*?)</h2>", number, page)
 
 
-def build(want, days=30, sample=False, cards=6):
+WEB_CSS = """
+@media screen{html{background:#3a3d41}body{max-width:8.5in;margin:64px auto 30px;padding:.6in .65in;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.5)}
+.bar{position:fixed;top:0;left:0;right:0;background:#161b22;border-bottom:1px solid #30363d;padding:9px 18px;display:flex;gap:14px;align-items:center;font:14px "Segoe UI",Arial,sans-serif;color:#8b949e;z-index:9}
+.bar a{color:#58a6ff;text-decoration:none}.bar button{background:#1f6feb;color:#fff;border:0;border-radius:6px;padding:8px 16px;font:600 14px "Segoe UI",Arial,sans-serif;cursor:pointer}.bar .sp{flex:1}
+.scr{text-align:center;font:700 9pt Arial,sans-serif;letter-spacing:.5px;margin-bottom:10px}.pb{margin-top:26px;padding-top:18px;border-top:1px dashed #999}}
+@media print{.bar,.scr{display:none}}
+"""
+
+
+def build(want, days=30, sample=False, cards=6, web=None):
+    """The report page (HTML) and the pilot's name. `web` (from site_build.py) makes the page the website serves
+    (operator 2026-12-17: "it doesn't need to be a PDF, it can be a page with ability to generate a PDF"): it carries
+    the data already loaded, where the card pictures are, and gets a "Save as PDF" bar; printing it gives the same
+    report as the PDF."""
     cs, label, _ = find_pilot(want)
     name = label.split("|")[-1].strip()
     now = dt.datetime.now().astimezone()
     since = now - dt.timedelta(days=days)
-    everyone = gp.load_passes(now.date())
+    everyone = web["everyone"] if web else gp.load_passes(now.date())
     grp, _ = ps.grouped(everyone)
     plist = grp.get(cs, [])
     if not plist:
@@ -427,8 +440,8 @@ def build(want, days=30, sample=False, cards=6):
 
     # Marshal
     span = (now - first_log).days + 2
-    events = mr.read_events(span)
-    all_recs = mr.link_passes(mr.approaches(events), everyone)
+    events = web["events"] if web else mr.read_events(span)
+    all_recs = web["recs"] if web else mr.link_passes(mr.approaches(events), everyone)
     recs = [r for r in all_recs if r["callsign"].lower() == cs]
     mrecent = [r for r in recs if r["checkin"] >= since]
     mcount = collections.Counter(m for t, _, m, o in events if (o.get("callsign") or "").lower() == cs and t >= since)
@@ -452,9 +465,9 @@ def build(want, days=30, sample=False, cards=6):
             ("Ref:", "(a) VMFA-225 Case I Recovery kneeboard card &nbsp; (b) VMFA-225 Case III Recovery kneeboard card")]
     if encl:
         memo.append(("Encl:", " &nbsp; ".join("(%d) %s" % (i + 1, e) for i, e in enumerate(encl))))
-    parts = ["""<div class="lh"><img src="file:///%s"><div class="c"><div class="u1">VMFA-225 &ldquo;VIKINGS&rdquo;</div><div class="u2">vSFG-7</div><div class="u3">CARRIER QUALIFICATION AND LANDING PERFORMANCE RECORD</div></div><div class="r">%s</div></div>
+    parts = ["""<div class="lh"><img src="%s"><div class="c"><div class="u1">VMFA-225 &ldquo;VIKINGS&rdquo;</div><div class="u2">vSFG-7</div><div class="u3">CARRIER QUALIFICATION AND LANDING PERFORMANCE RECORD</div></div><div class="r">%s</div></div>
 <table class="memo">%s</table><div class="rule"></div>""" % (
-        os.path.join(os.path.dirname(HERE), "vsfg7_patch.png").replace("\\", "/"), '<span class="stamp">SAMPLE</span>' if sample else "",
+        web["patch"] if web else "file:///" + os.path.join(os.path.dirname(HERE), "vsfg7_patch.png").replace("\\", "/"), '<span class="stamp">SAMPLE</span>' if sample else "",
         "".join("<tr><td class='k'>%s</td><td>%s</td></tr>" % kv for kv in memo))]
     overall, lines = assess(plist)   # every pass on record (operator, 2026-12-17)
     parts.append("""<div class="sec"><h2>Assessment (all %d passes on record)</h2><div class="as"><div class="ov" style="border-color:%s;color:%s"><b>%s</b><span>Overall</span></div>
@@ -549,26 +562,35 @@ def build(want, days=30, sample=False, cards=6):
 
     # ---- the last traps' pass cards, newest first, two to a page
     traps = [p for p in logged if p.get("rig") and p["outcome"] == "trap"][-cards:] if cards else []
+    if web:
+        traps = [p for p in traps if web["pass"](p)]
     if traps:
         dayset = {p["t"].date().isoformat() for p in traps}
-        imgs = ['<img class="card" src="data:image/png;base64,%s">' % base64.b64encode(card_png(p, label, dayset)).decode() for p in reversed(traps)]
+        imgs = ['<img class="card" src="%s">' % (web["pass"](p) if web else "data:image/png;base64," + base64.b64encode(card_png(p, label, dayset)).decode()) for p in reversed(traps)]
         for i in range(0, len(imgs), 2):
             parts.append("""<div class="pb">%s%s</div>""" % ("<h2 class='enc'>Enclosure (1): pass cards, last %d traps (newest first)</h2>" % len(traps) if i == 0 else "", "".join(imgs[i:i + 2])))
     # ---- the last Marshal cards (stack / pattern view with the flown track), newest first, two to a page
     c3 = [r for r in all_recs if r["case"] == "III" and r.get("radial") is not None]
     c1 = [r for r in all_recs if r["case"] in ("I", "II") and (r["fixes"] or r.get("pass"))]
     mine = sorted((r for r in c3 + c1 if r["callsign"].lower() == cs), key=lambda r: r["checkin"])[-cards:] if cards else []
+    if web:
+        mine = [r for r in mine if web["marshal"](r)]
     if mine:
         imgs = []
         for r in reversed(mine):
-            png = gp.screenshot(mc.build(r, c3 if r["case"] == "III" else c1, events, everyone), 1010, 1760, scale=1)
-            imgs.append('<div class="cap">Checked in %s &middot; %s server</div><img class="card" src="data:image/png;base64,%s">' % (
-                r["checkin"].strftime("%d %b %Y %H:%M"), esc(r["rig"]), base64.b64encode(png).decode()))
+            src = web["marshal"](r) if web else "data:image/png;base64," + base64.b64encode(
+                gp.screenshot(mc.build(r, c3 if r["case"] == "III" else c1, events, everyone), 1010, 1760, scale=1)).decode()
+            imgs.append('<div class="cap">Checked in %s &middot; %s server</div><img class="card" src="%s">' % (
+                r["checkin"].strftime("%d %b %Y %H:%M"), esc(r["rig"]), src))
         for i in range(0, len(imgs), 2):
             parts.append("""<div class="pb">%s%s</div>""" % ("<h2 class='enc'>Enclosure (%d): Marshal cards, last %d approaches (newest first)</h2>" % (2 if traps else 1, len(mine)) if i == 0 else "", "".join(imgs[i:i + 2])))
-    page = "<!doctype html><html><head><meta charset='utf-8'><style>%s</style></head><body>%s</body></html>" % (
-        CSS % {"cls": CLASSIFICATION, "foot": "PPR - %s" % label.split("|")[0].strip().upper()}, "".join(parts))
-    return military(page), name
+    page = "<!doctype html><html><head><meta charset='utf-8'><title>%s</title><style>%s%s</style></head><body>%s%s</body></html>" % (
+        esc("Pilot Report - %s" % label), CSS % {"cls": CLASSIFICATION, "foot": "PPR - %s" % label.split("|")[0].strip().upper()}, WEB_CSS if web else "",
+        "<div class='scr'>%s</div>" % CLASSIFICATION if web else "", "".join(parts))
+    page = military(page)
+    if web:   # after military(): the bar must keep its own wording
+        page = page.replace("<body>", """<body><div class="bar"><a href="%s">&lsaquo; Back to %s</a><span class="sp"></span><span>Choose "Save as PDF" as the printer</span><button onclick="window.print()">Save as PDF / Print</button></div>""" % (web["back"], esc(name)), 1)
+    return page, name
 
 
 def main():

@@ -308,16 +308,15 @@ def build_pilot(want, ctx, days, force, out):
 <p class="m">Graded by the tower the same way Paddles grades a pass (TD touchdown; LNG long, LRO long roll-out, SINK high sink rate, HARD hard landing). Touchdown is metres past the threshold, off the centreline, and the sink rate. Field data run through %s.</p>""" % (
         "".join(frow) or "<tr><td colspan='8' class='mu'>No graded field landings on record.</td></tr>", pr.last_health_day() or "-")
 
-    # ---- the PDF report, if one has been built
-    pdfs = []
-    for root, _, files in os.walk(gp.REPORTS):
-        pdfs += [os.path.join(root, x) for x in files if re.match(r"\d{4}-\d{2}-\d{2} Pilot Report - %s( SAMPLE)?\.pdf$" % re.escape(name), x)]
-    report = "<p class='m'>No PDF report has been built for this pilot yet.</p>"
-    if pdfs:
-        newest = max(pdfs, key=os.path.getmtime)
-        shutil.copyfile(newest, os.path.join(folder, "report.pdf"))
-        report = """<p>The full report in squadron format, with the last six trap cards and Marshal cards, for review with your LSO.</p>
-<p><a class="btn" href="%sreport.pdf">Open the report (PDF)</a></p><p class="m">%s</p>""" % (img, esc(os.path.basename(newest)))
+    # ---- the full report as a page (pilot_report.py's military format); its bar prints it / saves it as a PDF.
+    # Command only: the sign-in service refuses .../report to anyone else.
+    page, _ = pr.build(cs, days, False, 6, web={"everyone": everyone, "events": events, "recs": all_recs, "patch": "../../patch.png",
+                                                 "pass": lambda p: pfile.get(id(p)), "marshal": lambda r: mfile.get(id(r)), "back": "../%s.html" % slug(cs)})
+    open(os.path.join(folder, "report.html"), "w", encoding="utf-8").write(page)
+    if os.path.exists(os.path.join(folder, "report.pdf")):
+        os.remove(os.path.join(folder, "report.pdf"))
+    report = """<p>The full report in squadron format, with the last six trap cards and Marshal cards, for review with the pilot.</p>
+<p><a class="btn" href="%sreport.html">Open the full report</a></p><p class="m">It opens as a page; its "Save as PDF / Print" button makes the PDF. Built fresh with the site.</p>""" % img
 
     # ---- the summary report, command only (operator 2026-12-17: "when you click on a pilot I want to be able to see a
     # summary report (only for command)"). First tab, so it is what command lands on; the sign-in service removes it for pilots.
@@ -354,7 +353,7 @@ def build_pilot(want, ctx, days, force, out):
         ("<ul class='pts'>%s</ul>" % "".join("<li>%s</li>" % x for x in points)) if points else "<p class='m'>Not enough passes in this period.</p>",
         graded_n, ("<ul class='pts'>%s</ul>" % "".join("<li><b>%s %s</b> on %d passes (%d%%)</li>" % (esc(k[0].capitalize()), esc(k[1]), c, round(100.0 * c / graded_n)) for k, c in remarks.most_common(5))) if remarks else "<p class='m'>No graded passes with remarks.</p>",
         len(pat), "".join("<th>%s<br>%s</th>" % (a, b) for _, _, _, _, a, b in pr.PAT_COLS), "".join(med),
-        ('<a class="btn" href="%sreport.pdf">Full report (PDF)</a>' % img) if pdfs else "<span class='mu'>No PDF report built for this pilot yet.</span>")
+        '<a class="btn" href="%sreport.html">Full report</a>' % img)
 
     tabs = [("summary", "Summary report", summary), ("overview", "Overview", overview), ("traps", "Traps (%d)" % len(plist), traps), ("pattern", "Pattern", pattern),
             ("marshal", "Marshal (%d)" % len(recs), marshal), ("field", "Field landings (%d)" % len(landings), field), ("report", "Report", report)]
