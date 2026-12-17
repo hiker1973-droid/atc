@@ -64,6 +64,7 @@ h1{font-size:26px;color:var(--ink);margin:6px 0 2px}h2{font-size:16px;color:var(
 td{padding:6px 8px;border-bottom:1px solid var(--soft);vertical-align:top}td.n{font-weight:700;color:var(--ink)}td.mu,.mu{color:#6e7681}td.bad,.bad{color:#f85149;font-weight:700}
 tr.med td{background:#1c2330;font-weight:700;color:var(--ink)}td.c{font-family:Consolas,monospace;font-size:12.5px}.nw{white-space:nowrap}th.grp{text-align:center;color:var(--ink)}td.gap{width:18px}
 .sq{display:inline-block;min-width:26px;height:26px;line-height:26px;text-align:center;font-weight:700;font-size:13px;border-radius:3px;margin:1px;padding:0 4px}.sq.c3{border-radius:50%}.sq.s{min-width:22px;height:22px;line-height:22px;font-size:12px}
+.solobar{display:none;margin:0 0 10px}#traps.solo .solobar{display:block}#traps.solo .chips,#traps.solo .listnote,#traps.solo tr[data-k]:not(.keep),#traps.solo tr.det:not(.keep){display:none}
 a.pl,a.pl:hover{text-decoration:none}a.pl:hover .sq{box-shadow:0 0 0 2px #fff}
 .sq[style*="#000000"]{outline:1px solid #484f58;outline-offset:-1px}.mo{display:inline-block;font-size:11px;color:var(--mut);margin:0 4px 0 10px;text-transform:uppercase}
 .leg{font-size:12px;color:var(--mut);margin-top:6px}.leg .sq{min-width:13px;height:13px;line-height:13px;font-size:0;vertical-align:middle}
@@ -88,7 +89,9 @@ d.querySelectorAll('img[data-src]').forEach(function(i){i.src=i.dataset.src;i.re
 document.querySelectorAll('.chips button').forEach(function(b){b.addEventListener('click',function(){var k=b.dataset.k;
 b.parentNode.querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x===b)});
 document.querySelectorAll('#traps tr[data-k]').forEach(function(r){var show=k==='all'||r.dataset.k===k;r.style.display=show?'':'none';if(!show&&r.classList.contains('row')){r.classList.remove('open');r.nextElementSibling.classList.remove('open')}});});});
-function deep(){if(location.hash.indexOf('/')>0){var r=document.getElementById(location.hash.slice(1).split('/')[1]);if(r){if(r.style.display==='none'){var a=document.querySelector('.chips button[data-k=all]');if(a)a.click()}if(!r.classList.contains('open'))r.click();r.scrollIntoView()}}}
+function deep(){var t=document.getElementById('traps');if(!t)return;t.classList.remove('solo');t.querySelectorAll('tr.keep').forEach(function(x){x.classList.remove('keep')});
+if(location.hash.indexOf('/')>0){var r=document.getElementById(location.hash.slice(1).split('/')[1]);if(r){if(r.style.display==='none'){var a=document.querySelector('.chips button[data-k=all]');if(a)a.click()}if(!r.classList.contains('open'))r.click();
+r.classList.add('keep');r.nextElementSibling.classList.add('keep');t.classList.add('solo');window.scrollTo(0,0)}}}
 window.addEventListener('hashchange',deep);deep();
 """
 
@@ -255,9 +258,9 @@ def build_pilot(want, ctx, days, force, out):
         if r is not None and id(r) in mfile:
             det.append('<div class="cap">Marshal card &middot; checked in %s</div><img class="card" data-src="%s%s" alt="Marshal card">' % (when(r["checkin"]), img, mfile[id(r)]))
         rows.append("<tr class='row' data-k='%s' id='p%s'>%s</tr><tr class='det'><td colspan='8'>%s</td></tr>" % (kind, p["t"].strftime("%Y%m%d%H%M%S"), cells, "".join(det)))
-    traps = """<div class="chips"><button data-k="all" class="on">All %d</button><button data-k="trap">Traps %d</button><button data-k="bolter">Bolters %d</button><button data-k="wo">Wave-offs %d</button></div>
+    traps = """<p class="solobar"><a class="btn" href="#traps">Show all passes</a></p><div class="chips"><button data-k="all" class="on">All %d</button><button data-k="trap">Traps %d</button><button data-k="bolter">Bolters %d</button><button data-k="wo">Wave-offs %d</button></div>
 <div class="tw"><table><tr><th>Date</th><th>Server</th><th>Case</th><th>Result</th><th>Grade</th><th>Wire</th><th>Groove</th><th>LSO remark</th></tr>%s</table></div>
-<p class="m">Click a pass for its card. <b>Reading the remark:</b> LUL lined up left, LUR lined up right, LO low, H high, F fast, SLO slow; X at the start, IM in the middle, IC in close, AR at the ramp. (Brackets) mean a little; [BC] means no ball call was heard.</p>""" % (
+<p class="m"><span class="listnote">Click a pass for its card. </span><b>Reading the remark:</b> LUL lined up left, LUR lined up right, LO low, H high, F fast, SLO slow; X at the start, IM in the middle, IC in close, AR at the ramp. (Brackets) mean a little; [BC] means no ball call was heard.</p>""" % (
         len(plist), sum(1 for p in plist if p["outcome"] == "trap"), sum(1 for p in plist if p["outcome"] == "bolter"), sum(1 for p in plist if p["outcome"] == "wave off"), "".join(rows))
 
     # ---- pattern
