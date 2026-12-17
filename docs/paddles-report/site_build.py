@@ -247,7 +247,7 @@ def build_pilot(want, ctx, days, force, out):
             continue
         r = by_pass.get(id(p))
         det = ["<div class='words'>%s</div>" % esc((pc.remark(p.get("comments")) or "").capitalize() or "No remark.")]
-        faults = p.get("pattern_faults") or []
+        faults = (p.get("pattern_faults") or []) if pr.flown([p]) else []   # a Case III straight-in has no pattern to fault
         if faults:
             det.append("<div class='sub'>Pattern: %s</div>" % esc("; ".join(faults)))
         det.append('<div class="cap">Pass card</div><img class="card" data-src="%s%s" alt="Pass card">' % (img, pfile[id(p)]))

@@ -257,9 +257,24 @@ def lso_faults(plist):
     return c
 
 
+STRAIGHT_IN_S = 60  # a "groove" this long with no break is a straight-in, not a pattern
+
+
 def flown(plist):
-    """Passes that flew a Case I pattern (a break and a downwind)."""
-    return [p for p in plist if "abeam" in (p.get("pattern") or {})]
+    """Passes that flew a Case I pattern (a break and a downwind). A Case III approach is a straight-in: Paddles still
+    logs an "abeam" and a two-minute "groove" for it, which are not pattern numbers (operator 2026-12-17: "fix the Case
+    III passes showing as Case I patterns"). Passes from before Paddles wrote the case (6 Nov 2026) carry no case, so a
+    long groove with no break marks those."""
+    out = []
+    for p in plist:
+        pat = p.get("pattern") or {}
+        if "abeam" not in pat or p.get("case3") or p.get("case") == "III":
+            continue
+        groove = pat.get("groove")
+        if "break" not in pat and groove and groove[0] > STRAIGHT_IN_S:
+            continue
+        out.append(p)
+    return out
 
 
 def pat_value(p, k, i):
@@ -361,6 +376,10 @@ def to_pdf(page, out):
 
 CLASSIFICATION = "UNCLASSIFIED // FOR TRAINING USE ONLY"
 
+# Squadron colours (operator 2026-12-17: "change the report view to our format (blue and yellow), font Arial"): the blue
+# and yellow of the pass cards, Arial throughout.
+BLUE, YELLOW = "#1f6feb", "#e8b400"
+
 # Military correspondence look (operator 2026-12-17): classification banner and page count on every page, letterhead,
 # FROM / TO / SUBJ block, numbered paragraphs, enclosures, serif type, black rules. %(foot)s is the running title.
 CSS = """
@@ -371,26 +390,26 @@ CSS = """
   @bottom-center{width:40%%;white-space:nowrap}
   @bottom-right{content:"Page " counter(page) " of " counter(pages);font:8pt Arial,sans-serif;color:#333;white-space:nowrap;width:30%%}}
 *{box-sizing:border-box}
-body{margin:0;font-family:"Times New Roman",Times,serif;color:#000;font-size:11pt;line-height:1.3;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.lh{display:flex;align-items:center;gap:14px;border-bottom:2.5px double #000;padding-bottom:8px}
+body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#000;font-size:10pt;line-height:1.25;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.lh{display:flex;align-items:center;gap:14px;border-bottom:4px solid %(yellow)s;padding-bottom:8px}.lh .u1{color:%(blue)s}
 .lh img{height:66px}.lh .c{flex:1;text-align:center}.lh .u1{font-size:17pt;font-weight:700;letter-spacing:1.5px}.lh .u2{font-size:11pt;letter-spacing:1px;margin-top:1px}.lh .u3{font-size:9.5pt;letter-spacing:.6px;margin-top:1px}
 .lh .r{width:78px;text-align:right}.stamp{display:inline-block;border:2px solid #b3261e;color:#b3261e;font:700 10pt Arial,sans-serif;padding:3px 6px;letter-spacing:1px;transform:rotate(-6deg)}
-table.memo{width:100%%;margin:7px 0 3px;border-collapse:collapse}table.memo td{border:0;padding:.5px 0;font-family:"Times New Roman",Times,serif;font-size:11pt;vertical-align:top}table.memo td.k{width:68px;font-weight:700}
-.rule{border-top:1px solid #000;margin:6px 0 0}
-h2{font-size:11pt;font-weight:700;text-transform:uppercase;margin:8px 0 3px;letter-spacing:.3px}h2.enc{text-align:center;border-bottom:1px solid #000;padding-bottom:4px;margin-top:0}
+table.memo{width:100%%;margin:7px 0 3px;border-collapse:collapse}table.memo td{border:0;padding:.5px 0;font-family:Arial,Helvetica,sans-serif;font-size:10pt;vertical-align:top}table.memo td.k{width:68px;font-weight:700}
+.rule{border-top:2px solid %(blue)s;margin:6px 0 0}
+h2{font-size:10pt;font-weight:700;text-transform:uppercase;margin:6px 0 3px;letter-spacing:.3px;background:%(blue)s;color:#fff;padding:2.5px 8px;border-left:7px solid %(yellow)s}h2.enc{text-align:center;margin-top:0}
 p.t{margin:4px 0 4px 22px}
 .sec{break-inside:avoid}.pb{break-before:page}
 p.m{color:#222;font-size:9pt;margin:4px 0 6px;font-style:italic}
-table{border-collapse:collapse;width:100%%}th{font:700 8pt Arial,sans-serif;text-transform:uppercase;color:#000;text-align:left;padding:3px 6px;white-space:nowrap;border-top:1.5px solid #000;border-bottom:1.5px solid #000;vertical-align:bottom;background:#ececec}
+table{border-collapse:collapse;width:100%%}th{font:700 8pt Arial,sans-serif;text-transform:uppercase;color:#000;text-align:left;padding:3px 6px;white-space:nowrap;border-top:1.5px solid %(blue)s;border-bottom:2px solid %(yellow)s;vertical-align:bottom;background:#e4edfd}
 td{padding:4px 6px;border-bottom:1px solid #b5b5b5;font:9.5pt Arial,sans-serif;vertical-align:top}tr{break-inside:avoid}
-td.n{font-weight:700}td.mu,.mu{color:#777}td.bad,.bad{color:#b3261e;font-weight:700}tr.med td{background:#ececec;font-weight:700;border-top:1.5px solid #000;border-bottom:1.5px solid #000}
+td.n{font-weight:700}td.mu,.mu{color:#777}td.bad,.bad{color:#b3261e;font-weight:700}tr.med td{background:#fdf3cf;font-weight:700;border-top:1.5px solid %(yellow)s;border-bottom:1.5px solid %(yellow)s}
 td.w{font-size:8.5pt}.nw{white-space:nowrap}th.grp{font-size:8.5pt;text-align:center}td.gap{width:18px}.sq.s{min-width:18px;height:18px;line-height:18px;font-size:8.5pt}td.c{font-family:Consolas,monospace;font-size:8.5pt}table.tight td{padding:2.5px 6px}table.tight td.c{font-size:7.6pt}table.log td{padding:2px 5px}table.log td.c{font-size:7.4pt;padding-right:0}p.m.s{font-size:8pt;line-height:1.2}
 .sq{display:inline-block;min-width:22px;height:22px;line-height:22px;text-align:center;font:700 9.5pt Arial,sans-serif;margin:1px;padding:0 3px}
 .sq.c3{border-radius:50%%}.mo{display:inline-block;font:700 8pt Arial,sans-serif;text-transform:uppercase;margin:0 3px 0 8px}
-.cq{display:flex;gap:0;margin-top:6px;border:1px solid #000}.cq div{flex:1;padding:3px 10px 4px;border-right:1px solid #000}.cq div:last-child{border-right:0}.cq b{font:700 13pt Arial,sans-serif;display:block}.cq b.t{font-size:10pt;line-height:1.3;margin:2px 0 1px}.cq span{display:block;line-height:1.2;font:7.5pt Arial,sans-serif;text-transform:uppercase;color:#222}
+.cq{display:flex;gap:0;margin-top:6px;border:1.5px solid %(blue)s;border-top:4px solid %(yellow)s}.cq div{flex:1;padding:3px 10px 4px;border-right:1px solid %(blue)s}.cq div:last-child{border-right:0}.cq b{font:700 13pt Arial,sans-serif;display:block}.cq b.t{font-size:10pt;line-height:1.3;margin:2px 0 1px}.cq span{display:block;line-height:1.2;font:7.5pt Arial,sans-serif;text-transform:uppercase;color:#222}
 ol.pts{margin:3px 0 0 44px;padding:0;list-style:lower-alpha}ol.pts li{margin-bottom:1px;padding-left:4px}table.sum td{white-space:nowrap}
 .cap{font:700 8.5pt Arial,sans-serif;text-transform:uppercase;margin:4px 0 2px}.card{width:100%%;border:1px solid #000;margin-bottom:8px;display:block}
-.rev{border:1px solid #000;padding:7px 14px 8px;margin:4px 0 0}.rev .ln{border-bottom:1px solid #777;height:22px}.rev b{font:700 9pt Arial,sans-serif;text-transform:uppercase}
+.rev{border:1.5px solid %(blue)s;border-top:4px solid %(yellow)s;padding:7px 14px 8px;margin:4px 0 0}.rev .ln{border-bottom:1px solid #777;height:22px}.rev b{font:700 9pt Arial,sans-serif;text-transform:uppercase}
 .sig{display:flex;gap:24px;margin-top:26px;font:8.5pt Arial,sans-serif;text-transform:uppercase}.sig div{flex:1;border-top:1px solid #000;padding-top:3px}
 .as{display:flex;gap:12px;align-items:stretch}.as .ov{width:170px;border:3px solid;display:flex;flex-direction:column;justify-content:center;text-align:center;padding:4px}.as .ov b{font:700 17pt Arial,sans-serif;letter-spacing:.5px;line-height:1.1}.as .ov span{font:7.5pt Arial,sans-serif;text-transform:uppercase;color:#222;margin-top:2px}.as table{flex:1}.bx{display:inline-block;width:11px;height:11px;border:1.2px solid #000;margin:0 3px 0 12px;vertical-align:-1px}.rev{font:9pt Arial,sans-serif}.ft{color:#333;font-size:8pt;font-style:italic;margin-top:6px}
 .leg{font:8pt Arial,sans-serif;margin-top:4px}.leg .sq{min-width:13px;height:13px;line-height:13px;font-size:0;vertical-align:middle}
@@ -585,7 +604,7 @@ def build(want, days=30, sample=False, cards=6, web=None):
         for i in range(0, len(imgs), 2):
             parts.append("""<div class="pb">%s%s</div>""" % ("<h2 class='enc'>Enclosure (%d): Marshal cards, last %d approaches (newest first)</h2>" % (2 if traps else 1, len(mine)) if i == 0 else "", "".join(imgs[i:i + 2])))
     page = "<!doctype html><html><head><meta charset='utf-8'><title>%s</title><style>%s%s</style></head><body>%s%s</body></html>" % (
-        esc("Pilot Report - %s" % label), CSS % {"cls": CLASSIFICATION, "foot": "PPR - %s" % label.split("|")[0].strip().upper()}, WEB_CSS if web else "",
+        esc("Pilot Report - %s" % label), CSS % {"cls": CLASSIFICATION, "foot": "PPR - %s" % label.split("|")[0].strip().upper(), "blue": BLUE, "yellow": YELLOW}, WEB_CSS if web else "",
         "<div class='scr'>%s</div>" % CLASSIFICATION if web else "", "".join(parts))
     page = military(page)
     if web:   # after military(): the bar must keep its own wording
