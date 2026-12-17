@@ -14,10 +14,10 @@ and Night rigs; on a new one it waits a few seconds (the "Approach track" line f
 field_card.py --post, a card for each Venom / Raider landing to the field cards channel.
 
 Two more jobs ride on the same loop: twenty minutes after the last pass of a recovery it posts the
-recovery summary (recovery_summary.py --post), and once an hour it refreshes the weekly report
-(weekly_report.py --post) and the rolling 30-day monthly report (weekly_report.py --monthly --post), each one
-message edited in place (operator 2026-11-22: hourly); on Sunday after 20:00 it still
-posts the Marshal report (marshal_report.py --post) and the pattern report (pattern_report.py --post).
+recovery summary (recovery_summary.py --post), and once an hour it refreshes the rolling 30-day report
+(weekly_report.py --monthly --post), one message edited in place (operator 2026-11-22: hourly; the
+7-day weekly report was dropped 2026-12-06); on Sunday after 20:00 it still
+posts the Marshal report (marshal_report.py --post). The pattern report was dropped 2026-12-17.
 
 Run:  pythonw -I docs/paddles-report/greenie_watch.py
 """
@@ -154,11 +154,11 @@ def main():
             import json
             json.dump({"last": week}, open(WEEK_FILE, "w", encoding="utf-8"))  # first, so a failed post is not retried every 15 s
             run("marshal_report.py", "--post")  # how Marshal worked this week
-            run("pattern_report.py", "--post")  # how the squadron flew the pattern (past 30 days)
+            # (the pattern report was dropped 2026-12-17, operator)
         hour = dt.datetime.now().strftime("%Y-%m-%d-%H")
         if hour != last_hour:  # once an hour (and at start-up): the weekly and monthly reports, each one message edited in place
             last_hour = hour
-            run("weekly_report.py", "--post")
+            # (the 7-day weekly report was dropped 2026-12-06, operator: only the past-30-day report)
             run("weekly_report.py", "--monthly", "--post")  # the rolling 30 days
         time.sleep(POLL_S)
 
