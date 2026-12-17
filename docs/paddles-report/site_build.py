@@ -3,7 +3,7 @@
 summary and the trap info"). This builds a LOCAL PREVIEW: nothing is uploaded or posted.
 
   index.html                 the squadron page: greenie board, links to the pilot pages that were built
-  squadron.html              squadron reports: readiness, trend, common faults, sessions, leaderboards, participation, day against night
+  squadron.html              squadron reports: readiness, trend, common faults, sessions, Marshal, leaderboards, participation, day against night
   pilots/<callsign>.html     one pilot: overview (assessment, numbers, CQ, findings), traps (every pass, click one for
                              its pass card and Marshal card), pattern, Marshal, field landings, the PDF report
   pilots/<callsign>/*.png    the cards (kept between builds; --force draws them again)
@@ -596,7 +596,69 @@ def build_squadron(ctx, built, out, days):
 <p class="m">Night less day is the night grade average minus the day one; red is half a point or more worse at night. <b>No Case III pass on record:</b> %s.</p>""" % (
         dn("Day (Case I and II)", dayp), dn("Night (Case III)", nightp), "".join(r for _, r in sorted(drow, key=lambda x: x[0])), esc(", ".join(never)) or "none")
 
-    tabs = [("readiness", "Readiness", readiness), ("trend", "Trend", trendsec), ("faults", "Common faults", faults), ("sessions", "Sessions (%d)" % len(sess), sessions),
+    # ---- Marshal report (operator 2026-12-17: "add a marshall report section")
+    recs, events = ctx["recs"], ctx["events"]
+    canon = {a: cs for cs, _, _, al in roster for a in al if cs}
+    key = lambda name: canon.get((name or "").lower(), (name or "").lower())
+    who_m = lambda name: link(key(name), "#marshal") if key(name) in names else esc(name or "?")
+    r30 = [r for r in recs if r["checkin"] >= since]
+    acc, acc30 = mr.accuracy(events), mr.accuracy([e for e in events if e[0] >= since])
+    said = collections.Counter(m for _, _, m, _ in events)
+    rate = lambda c: ("%d%%" % round(100.0 * c["answered"] / c["heard"])) if c["heard"] else "-"
+    mtiles = "".join(tile(a, lab, "all: %s" % b) for lab, a, b in (
+        ("Check-ins, past %d days" % days, len(r30), len(recs)),
+        ("Case I / II / III", " / ".join(str(sum(1 for r in r30 if r["case"] == c)) for c in ("I", "II", "III")), " / ".join(str(sum(1 for r in recs if r["case"] == c)) for c in ("I", "II", "III"))),
+        ("Followed by a pass", sum(1 for r in r30 if r["pass"]), sum(1 for r in recs if r["pass"])),
+        ("Calls Marshal heard", acc30["heard"], acc["heard"]), ("Answered", rate(acc30), rate(acc)), ("Not understood", acc30["miss"], acc["miss"]),
+        ("Ignored, not for Marshal", acc30["ignored"], acc["ignored"])))
+    per = collections.defaultdict(list)
+    for r in recs:
+        per[key(r["callsign"])].append(r)
+    evc = collections.defaultdict(collections.Counter)
+    for t, rig, m, o in events:
+        if o.get("callsign"):
+            evc[key(o["callsign"])][m] += 1
+    mrow = []
+    for k, rl in sorted(per.items(), key=lambda x: -len(x[1])):
+        pts = [gp.points(r["pass"]) for r in rl if r["pass"] and gp.points(r["pass"]) is not None]
+        c = evc[k]
+        mrow.append("<tr><td class='n nw'>%s</td><td>%d</td><td>%d</td><td>%d</td><td>%d</td><td>%d</td><td class='nw'>%s</td><td>%d</td><td>%s</td><td>%d</td><td>%d</td><td>%d</td></tr>" % (
+            who_m(rl[0]["callsign"]), len(rl), sum(1 for r in rl if r["checkin"] >= since), *[sum(1 for r in rl if r["case"] == x) for x in ("I", "II", "III")],
+            max(r["checkin"] for r in rl).strftime("%d %b %Y"), sum(1 for r in rl if r["pass"]), ("%.1f" % statistics.mean(pts)) if pts else "-",
+            c["Marshal: readback correct"], c["Marshal: readback wrong"], c["Marshal intent miss"]))
+    quiet = [short(cs) for cs in grp if cs not in per]
+    c3 = []
+    for r in reversed([r for r in recs if r["case"] == "III"]):
+        p = r["pass"]
+        yes = lambda v: "<td style='color:#3fb950'>%s</td>" % v.strftime("%H:%M") if v else "<td class='mu'>-</td>"
+        hold = mr.mins(r["hold"], r["commence"])
+        c3.append("<tr><td class='nw'>%s</td><td>%s</td><td class='n nw'>%s</td><td>%s</td>%s%s%s%s%s<td>%s</td><td class='nw'>%s</td></tr>" % (
+            when(r["checkin"]), esc(r["rig"]), who_m(r["callsign"]), ("angels %s" % r["angels"]) if r["angels"] else "-",
+            yes(r["hold"]), yes(r["commence"]), yes(r["platform"]), yes(r["dirty"]), yes(r["handoff"]), ("%d min" % round(hold)) if hold is not None else "-",
+            ("%s %s, %d min after check-in" % (plink(p, key(r["callsign"]), "", " s") if key(r["callsign"]) in built else pr.pill(p, " s"), esc(pr.grade_text(p)), round((p["t"] - r["checkin"]).total_seconds() / 60))) if p else "<span class='mu'>no pass within 25 min</span>"))
+    lrow = []
+    for r in list(reversed(recs))[:25]:
+        p = r["pass"]
+        lrow.append("<tr><td class='nw'>%s</td><td>%s</td><td class='n nw'>%s</td><td>%s</td><td>%s</td><td>%s</td><td class='nw'>%s</td></tr>" % (
+            when(r["checkin"]), esc(r["rig"]), who_m(r["callsign"]), esc(r["case"] or "-"), r["position"] or "-", ("angels %s" % r["angels"]) if r["angels"] else "-",
+            ("%s %s, %d min later" % (plink(p, key(r["callsign"]), "", " s") if key(r["callsign"]) in built else pr.pill(p, " s"), esc(pr.grade_text(p)), round((p["t"] - r["checkin"]).total_seconds() / 60))) if p else "<span class='mu'>no pass within 25 min</span>"))
+    miss = [(t, rig, o) for t, rig, m, o in events if m == "Marshal intent miss"]
+    xrow = "".join("<tr><td class='nw'>%s</td><td>%s</td><td class='nw'>%s</td><td>%s</td></tr>" % (when(t), esc(rig), who_m(o.get("callsign")), esc(o.get("text") or "")) for t, rig, o in reversed(miss[-25:]))
+    marshalsec = """<div class="tiles" style="margin-top:0">%s</div><p class="m">Large number: past %d days. Small number: everything on record since %s. Answered is Marshal's replies against the calls it heard.</p>
+<h2>By pilot</h2><div class="tw"><table><tr><th></th><th colspan="2" class="grp">Check-ins</th><th colspan="3" class="grp">By case</th><th></th><th colspan="2" class="grp">Pass that followed</th><th colspan="2" class="grp">BRC readbacks</th><th></th></tr>
+<tr><th>Pilot</th><th>All</th><th>Past %d days</th><th>I</th><th>II</th><th>III</th><th>Last check-in</th><th>Passes</th><th>Grade avg</th><th>Correct</th><th>Wrong</th><th>Calls not understood</th></tr>%s</table></div>
+<p class="m">A pilot's name opens their Marshal cards. <b>Flew the boat with no Marshal check-in on record:</b> %s.</p>
+<h2>Case III approaches, step by step</h2><div class="tw"><table><tr><th>Checked in</th><th>Server</th><th>Pilot</th><th>Assigned</th><th>In the hold</th><th>Commence</th><th>Platform</th><th>Dirty up</th><th>To Paddles</th><th>Time in hold</th><th>Pass that followed</th></tr>%s</table></div>
+<p class="m">A time is when Marshal logged that step; a dash means Marshal never logged it for that approach.</p>
+<h2>Latest check-ins</h2><div class="tw"><table><tr><th>Checked in</th><th>Server</th><th>Pilot</th><th>Case</th><th>Stack position</th><th>Assigned</th><th>Pass that followed</th></tr>%s</table></div>
+<p class="m">The latest 25 of %d. Click the square for the pass card and the Marshal card of that approach.</p>
+<h2>Calls Marshal did not understand</h2><div class="tw"><table><tr><th>When</th><th>Server</th><th>Pilot</th><th>What Marshal heard</th></tr>%s</table></div>
+<p class="m">The latest 25 of %d, as the speech recognition wrote them. These are Marshal's misses, not the pilot's.</p>""" % (
+        mtiles, days, min(r["checkin"] for r in recs).strftime("%d %b %Y") if recs else "-", days, "".join(mrow) or "<tr><td colspan='12' class='mu'>No check-ins on record.</td></tr>",
+        esc(", ".join(quiet)) or "none", "".join(c3) or "<tr><td colspan='11' class='mu'>No Case III check-ins on record.</td></tr>", "".join(lrow), len(recs),
+        xrow or "<tr><td colspan='4' class='mu'>None.</td></tr>", len(miss))
+
+    tabs = [("readiness", "Readiness", readiness), ("trend", "Trend", trendsec), ("faults", "Common faults", faults), ("sessions", "Sessions (%d)" % len(sess), sessions), ("marshal", "Marshal (%d)" % len(recs), marshalsec),
             ("leaders", "Leaderboards", leaders), ("participation", "Participation", part), ("daynight", "Day against night", daynight)]
     body = "<h1>Squadron reports</h1><div class='sub'>%d pilots &middot; %d passes on record since %s &middot; last pass %s</div><nav class='tabs'>%s</nav>%s" % (
         len(grp), len(every), every[0]["t"].strftime("%d %b %Y"), when(every[-1]["t"]),
