@@ -35,7 +35,7 @@ esc = pr.esc
 # Parts only LSOs and command see once the site is online: pilot-site/functions/_middleware.js removes every element
 # carrying data-lso for anyone else (the local preview shows everything).
 LSO = " data-lso"
-LSO_TABS = {"readiness", "report"}
+LSO_TABS = {"readiness", "report", "summary"}
 RATING = {"PASS": "#3fb950", "NEEDS WORK": "#e8b400", "FAIL": "#f85149", "NOT ASSESSED": "#8b949e"}
 
 CSS = """
@@ -76,6 +76,7 @@ tr.det{display:none}tr.det.open{display:table-row}tr.det td{background:#0b0f14;p
 .btn{display:inline-block;background:#1f6feb;color:#fff;border-radius:6px;padding:8px 16px;font-weight:600}.btn:hover{text-decoration:none;background:#388bfd}
 table.board td{border-bottom:1px solid var(--soft);padding:3px 4px}table.board td.n{padding-right:14px;white-space:nowrap}table.board td.a{color:var(--mut);padding-right:10px}
 footer{color:#6e7681;font-size:12px;margin-top:30px;border-top:1px solid var(--line);padding-top:10px}
+@media print{header .r,.pv,nav.tabs,.btn,footer{display:none!important}body{background:#fff;color:#000}.panel,.tile{background:#fff}h1,h2,td.n,.tile b{color:#000}}
 @media(max-width:700px){main{padding:10px}header{flex-wrap:wrap}h1{font-size:21px}.ov{min-width:100%}}
 """
 
@@ -222,15 +223,10 @@ def build_pilot(want, ctx, days, force, out):
     legend = "".join('<span class="sq" style="background:%s"></span> %s &nbsp; ' % (gp.COLOURS[k][0], esc(gp.COLOURS[k][2])) for k in ("_OK_", "OK", "(OK)", "---", "C", "B", "WO"))
     points = pr.debrief_points(plist, recent, mrecent, mcount)
     last_trap = next((p for p in reversed(logged) if p["outcome"] == "trap" and id(p) in pfile), None)
-    overview = """<div data-lso><div class="as"><div class="ov" style="border-color:%s;color:%s"><b>%s</b><span>All %d passes on record</span></div>
-<div class="tw panel"><table><tr><th>Measure</th><th>Standard</th><th>Result</th><th>Rating</th></tr>%s</table></div></div>
-<p class="m">The rating is computed from every pass on record and is the lowest of the three lines. Your LSO's review is what counts.</p></div>
-<div class="tiles">%s</div><p class="m">Large number: past %d days. Small number: all passes on record.</p><div class="tiles">%s</div>
+    overview = """<div class="tiles" style="margin-top:0">%s</div><p class="m">Large number: past %d days. Small number: all passes on record.</p><div class="tiles">%s</div>
 <h2>Every pass, oldest first</h2><p class="m">Click a square for that pass's card.</p><div>%s</div><div class="leg">%s a number is the wire; a circle is Case III</div><div style="margin-top:10px">%s</div>
 <p class="m">Dots are the grade points of each pass (hover for the date); the line is the average of the last five passes.</p>
 <h2>What the numbers show (past %d days)</h2>%s%s""" % (
-        RATING[overall], RATING[overall], overall, len(plist),
-        "".join("<tr><td class='n'>%s</td><td>%s</td><td class='n'>%s</td><td class='n' style='color:%s'>%s</td></tr>" % (m, s_, res, RATING[r], r) for m, s_, res, r in lines),
         "".join('<div class="tile"><b>%s</b><span>%s</span><i>all: %s</i></div>' % (a, lab, b) for lab, a, b in tiles), days, cq,
         strip(plist, cs, "../"), legend, trend(plist), days,
         ("<ul class='pts'>%s</ul>" % "".join("<li>%s</li>" % x for x in points)) if points else "<p class='m'>Not enough passes in this period.</p>",
@@ -323,7 +319,44 @@ def build_pilot(want, ctx, days, force, out):
         report = """<p>The full report in squadron format, with the last six trap cards and Marshal cards, for review with your LSO.</p>
 <p><a class="btn" href="%sreport.pdf">Open the report (PDF)</a></p><p class="m">%s</p>""" % (img, esc(os.path.basename(newest)))
 
-    tabs = [("overview", "Overview", overview), ("traps", "Traps (%d)" % len(plist), traps), ("pattern", "Pattern", pattern),
+    # ---- the summary report, command only (operator 2026-12-17: "when you click on a pilot I want to be able to see a
+    # summary report (only for command)"). First tab, so it is what command lands on; the sign-in service removes it for pilots.
+    ago = (now.date() - plist[-1]["t"].date()).days
+    currency, ccol = ("Current", "#3fb950") if ago <= 14 else ("Quiet", "#e8b400") if ago <= 30 else ("Lapsed", "#f85149")
+    srow = lambda lab, st, hrs: "<tr><td class='n'>%s</td><td>%d</td><td>%d</td><td>%d</td><td>%d</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>" % (
+        lab, st["n"], st["traps"], st["bolters"], st["wos"], f(st["boarding"], "%.0f%%"), f(st["avg"], "%.1f"), f(st["three"], "%.0f%%"), ("%.1f h" % hrs[0]) if hrs[2] else "-")
+    dayp, nightp = [p for p in plist if not ps.is_night(p)], [p for p in plist if ps.is_night(p)]
+    remarks = pr.lso_faults([p for p in logged if (p.get("comments") or "").strip()])
+    graded_n = sum(1 for p in logged if (p.get("comments") or "").strip())
+    pts_ok = [gp.points(r["pass"]) for r in recs if r["pass"] and gp.points(r["pass"]) is not None]
+    facts = [("Last pass", "%s (%d days ago)" % (plist[-1]["t"].strftime("%d %b %Y"), ago)), ("Currency", "<b style='color:%s'>%s</b>" % (ccol, currency)),
+             ("CQ day traps", "%d of %d" % (min(d, cfg["day"]), cfg["day"])), ("CQ night traps", "%d of %d" % (min(n, cfg["night"]), cfg["night"])),
+             ("Passes, past %d days" % days, str(st_new["n"])), ("Nights at the boat", str(len({session_day(p["t"]) for p in plist}))),
+             ("Marshal check-ins", "%d (%d in the past %d days)" % (len(recs), len(mrecent), days)),
+             ("Passes after a check-in", ("%d, grade average %.1f" % (len(pts_ok), statistics.mean(pts_ok))) if pts_ok else "none"),
+             ("Graded field landings", str(len(landings)))]
+    summary = """<div class="as"><div class="ov" style="border-color:%s;color:%s"><b>%s</b><span>Computed rating</span></div>
+<div class="tw panel"><table><tr><th>Measure</th><th>Standard</th><th>Result</th><th>Rating</th></tr>%s</table></div></div>
+<p class="m">Command only: pilots do not see this tab. The rating is the lowest of the three lines: the grade average of the last 10 passes, and the boarding rate and cut passes over every pass on record.</p>
+<h2>Record</h2><div class="tw"><table><tr><th></th><th>Passes</th><th>Traps</th><th>Bolters</th><th>Wave-offs</th><th>Boarding</th><th>Grade avg</th><th>3-wire</th><th>Flight time</th></tr>%s%s%s%s</table></div>
+<h2>Status</h2><div class="tw"><table>%s</table></div>
+<h2>Last ten passes, newest first</h2><div>%s</div>
+<h2>What the numbers show (past %d days)</h2>%s
+<h2>Most common LSO remarks (all %d graded passes)</h2>%s
+<h2>Case I pattern, median flown against the kneeboard (%d patterns)</h2><div class="tw"><table><tr>%s</tr><tr class="med">%s</tr></table></div>
+<p class="m">Red is outside the kneeboard limits. The Pattern tab has every pass.</p>
+<p style="margin-top:18px"><a class="btn" href="javascript:window.print()">Print this summary</a> &nbsp; %s</p>""" % (
+        RATING[overall], RATING[overall], overall,
+        "".join("<tr><td class='n'>%s</td><td>%s</td><td class='n'>%s</td><td class='n' style='color:%s'>%s</td></tr>" % (m, s_, res, RATING[r], r) for m, s_, res, r in lines),
+        srow("Past %d days" % days, st_new, hrs_new), srow("All on record", st_all, hrs_all), srow("Day (Case I and II)", ps.stats(dayp), (0, 0, 0)), srow("Night (Case III)", ps.stats(nightp), (0, 0, 0)),
+        "".join("<tr><td class='mu' style='width:230px'>%s</td><td class='n'>%s</td></tr>" % (esc(k), v) for k, v in facts),
+        "".join(plink(p, cs, "../") for p in reversed(plist[-10:])), days,
+        ("<ul class='pts'>%s</ul>" % "".join("<li>%s</li>" % x for x in points)) if points else "<p class='m'>Not enough passes in this period.</p>",
+        graded_n, ("<ul class='pts'>%s</ul>" % "".join("<li><b>%s %s</b> on %d passes (%d%%)</li>" % (esc(k[0].capitalize()), esc(k[1]), c, round(100.0 * c / graded_n)) for k, c in remarks.most_common(5))) if remarks else "<p class='m'>No graded passes with remarks.</p>",
+        len(pat), "".join("<th>%s<br>%s</th>" % (a, b) for _, _, _, _, a, b in pr.PAT_COLS), "".join(med),
+        ('<a class="btn" href="%sreport.pdf">Full report (PDF)</a>' % img) if pdfs else "<span class='mu'>No PDF report built for this pilot yet.</span>")
+
+    tabs = [("summary", "Summary report", summary), ("overview", "Overview", overview), ("traps", "Traps (%d)" % len(plist), traps), ("pattern", "Pattern", pattern),
             ("marshal", "Marshal (%d)" % len(recs), marshal), ("field", "Field landings (%d)" % len(landings), field), ("report", "Report", report)]
     body = "<h1>%s</h1><div class='sub'>F/A-18C &middot; %d passes on record since %s &middot; last pass %s</div><nav class='tabs'>%s</nav>%s" % (
         esc(label), len(plist), plist[0]["t"].strftime("%d %b %Y"), when(plist[-1]["t"]),
@@ -415,7 +448,7 @@ def build_squadron(ctx, built, out, days):
     none = [label for cs, label, _, _ in roster if cs not in grp]
     readiness = """<div class="tiles" style="margin-top:0">%s</div>
 <div class="tw" style="margin-top:14px"><table><tr><th>Pilot</th><th>Rating</th><th>Grade avg</th><th>Boarding</th><th>CQ day</th><th>CQ night</th><th>Last pass</th><th>Days since</th><th>Passes, past %d days</th><th>Currency</th></tr>%s</table></div>
-<p class="m">Rating is computed from every pass on record. Currency: Current is a pass in the past 14 days, Quiet 15 to 30 days, Lapsed more than 30. CQ counts traps since %s.</p>
+<p class="m">Rating is the lowest of: grade average of the last 10 passes, boarding rate and cut share over every pass. Grade avg here is all passes. Currency: Current is a pass in the past 14 days, Quiet 15 to 30 days, Lapsed more than 30. CQ counts traps since %s.</p>
 <p class="m"><b>On the roster with no pass on record:</b> %s.</p>""" % (
         "".join([tile(len(grp), "Pilots with passes"), tile(cur["Current"], "Current", "pass in the past 14 days"), tile(cur["Quiet"], "Quiet", "15 to 30 days"),
                  tile(cur["Lapsed"], "Lapsed", "more than 30 days"), tile(cur["day"], "CQ day complete", "%d traps" % cfg["day"]), tile(cur["night"], "CQ night complete", "%d Case III traps" % cfg["night"]),

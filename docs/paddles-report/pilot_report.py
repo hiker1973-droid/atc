@@ -43,9 +43,11 @@ RESULT = {"trap": "Trap", "bolter": "Bolter", "wave off": "Wave-off"}
 
 # The assessment at the head of the report (operator 2026-12-17: "a summary in the beginning of pass / needs work or fail").
 # Each line is rated on the period's passes; the overall rating is the worst line. (pass at or above, fail below) for the
-# first two; cut passes: none is a pass, FAIL_CUTS or more is a fail. Fewer than MIN_PASSES passes: not assessed.
+# first two; cut passes are rated as a share of the passes (operator 2026-12-17: "change the cut rule to a share of
+# passes"): under CUT_SHARE[0] percent is a pass, over CUT_SHARE[1] is a fail. Fewer than MIN_PASSES passes: not assessed.
 STANDARD = {"avg": (3.0, 2.5), "boarding": (80.0, 60.0)}
-FAIL_CUTS = 2
+CUT_SHARE = (5.0, 10.0)
+AVG_LAST = 10
 MIN_PASSES = 1
 RATING = {"PASS": "#1f6b00", "NEEDS WORK": "#b26a00", "FAIL": "#b3261e", "NOT ASSESSED": "#555"}
 
@@ -56,11 +58,17 @@ def assess(recent):
     cuts = sum(1 for p in recent if gp.board_key(p) == "C")
     band = lambda v, key: "PASS" if v >= STANDARD[key][0] else "NEEDS WORK" if v >= STANDARD[key][1] else "FAIL"
     rows = []
-    if st["avg"] is not None:
-        rows.append(("Grade average", "%.1f or better (fail below %.1f)" % STANDARD["avg"], "%.1f" % st["avg"], band(round(st["avg"], 1), "avg")))
+    # The grade average looks at the latest AVG_LAST passes only (operator 2026-12-17: "for grade average only use past
+    # 10 traps"), so old passes stop counting against a pilot who has improved.
+    last = [x for x in (gp.points(p) for p in recent) if x is not None][-AVG_LAST:]
+    if last:
+        avg = statistics.mean(last)
+        rows.append(("Grade average, last %d passes" % len(last), "%.1f or better (fail below %.1f)" % STANDARD["avg"], "%.1f" % avg, band(round(avg, 1), "avg")))
     if st["boarding"] is not None:
         rows.append(("Boarding rate", "%d%% or better (fail below %d%%)" % STANDARD["boarding"], "%.0f%%" % st["boarding"], band(round(st["boarding"]), "boarding")))
-    rows.append(("Cut passes", "None (fail at %d or more)" % FAIL_CUTS, str(cuts), "PASS" if not cuts else "NEEDS WORK" if cuts < FAIL_CUTS else "FAIL"))
+    share = 100.0 * cuts / st["n"] if st["n"] else 0.0
+    rows.append(("Cut passes", "Under %d%% of passes (fail above %d%%)" % CUT_SHARE, "%d of %d (%.0f%%)" % (cuts, st["n"], share),
+                 "PASS" if share < CUT_SHARE[0] else "NEEDS WORK" if share <= CUT_SHARE[1] else "FAIL"))
     if st["n"] < MIN_PASSES:
         return "NOT ASSESSED", rows
     order = ["PASS", "NEEDS WORK", "FAIL"]
