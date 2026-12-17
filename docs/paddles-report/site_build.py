@@ -627,21 +627,28 @@ def build_squadron(ctx, built, out, days):
             max(r["checkin"] for r in rl).strftime("%d %b %Y"), sum(1 for r in rl if r["pass"]), ("%.1f" % statistics.mean(pts)) if pts else "-",
             c["Marshal: readback correct"], c["Marshal: readback wrong"], c["Marshal intent miss"]))
     quiet = [short(cs) for cs in grp if cs not in per]
+
+    def mcard(r, cells, span):
+        """A check-in's row; it opens the Marshal card (the overhead diagram) when the pilot's page drew one."""
+        rel = "pilots/%s/marshal-%s.png" % (slug(key(r["callsign"])), r["checkin"].strftime("%Y%m%d-%H%M%S"))
+        if os.path.exists(os.path.join(out, rel.replace("/", os.sep))):
+            return "<tr class='row'>%s</tr><tr class='det'><td colspan='%d'><img class='card' data-src='%s' alt='Marshal card'></td></tr>" % (cells, span, rel)
+        return "<tr class='plain'>%s</tr>" % cells
     c3 = []
     for r in reversed([r for r in recs if r["case"] == "III"]):
         p = r["pass"]
         yes = lambda v: "<td style='color:#3fb950'>%s</td>" % v.strftime("%H:%M") if v else "<td class='mu'>-</td>"
         hold = mr.mins(r["hold"], r["commence"])
-        c3.append("<tr><td class='nw'>%s</td><td>%s</td><td class='n nw'>%s</td><td>%s</td>%s%s%s%s%s<td>%s</td><td class='nw'>%s</td></tr>" % (
+        c3.append(mcard(r, "<td class='nw'>%s</td><td>%s</td><td class='n nw'>%s</td><td>%s</td>%s%s%s%s%s<td>%s</td><td class='nw'>%s</td>" % (
             when(r["checkin"]), esc(r["rig"]), who_m(r["callsign"]), ("angels %s" % r["angels"]) if r["angels"] else "-",
             yes(r["hold"]), yes(r["commence"]), yes(r["platform"]), yes(r["dirty"]), yes(r["handoff"]), ("%d min" % round(hold)) if hold is not None else "-",
-            ("%s %s, %d min after check-in" % (plink(p, key(r["callsign"]), "", " s") if key(r["callsign"]) in built else pr.pill(p, " s"), esc(pr.grade_text(p)), round((p["t"] - r["checkin"]).total_seconds() / 60))) if p else "<span class='mu'>no pass within 25 min</span>"))
+            ("%s %s, %d min after check-in" % (plink(p, key(r["callsign"]), "", " s") if key(r["callsign"]) in built else pr.pill(p, " s"), esc(pr.grade_text(p)), round((p["t"] - r["checkin"]).total_seconds() / 60))) if p else "<span class='mu'>no pass within 25 min</span>"), 11))
     lrow = []
-    for r in list(reversed(recs))[:25]:
+    for r in reversed(recs):
         p = r["pass"]
-        lrow.append("<tr><td class='nw'>%s</td><td>%s</td><td class='n nw'>%s</td><td>%s</td><td>%s</td><td>%s</td><td class='nw'>%s</td></tr>" % (
+        lrow.append(mcard(r, "<td class='nw'>%s</td><td>%s</td><td class='n nw'>%s</td><td>%s</td><td>%s</td><td>%s</td><td class='nw'>%s</td>" % (
             when(r["checkin"]), esc(r["rig"]), who_m(r["callsign"]), esc(r["case"] or "-"), r["position"] or "-", ("angels %s" % r["angels"]) if r["angels"] else "-",
-            ("%s %s, %d min later" % (plink(p, key(r["callsign"]), "", " s") if key(r["callsign"]) in built else pr.pill(p, " s"), esc(pr.grade_text(p)), round((p["t"] - r["checkin"]).total_seconds() / 60))) if p else "<span class='mu'>no pass within 25 min</span>"))
+            ("%s %s, %d min later" % (plink(p, key(r["callsign"]), "", " s") if key(r["callsign"]) in built else pr.pill(p, " s"), esc(pr.grade_text(p)), round((p["t"] - r["checkin"]).total_seconds() / 60))) if p else "<span class='mu'>no pass within 25 min</span>"), 7))
     miss = [(t, rig, o) for t, rig, m, o in events if m == "Marshal intent miss"]
     xrow = "".join("<tr><td class='nw'>%s</td><td>%s</td><td class='nw'>%s</td><td>%s</td></tr>" % (when(t), esc(rig), who_m(o.get("callsign")), esc(o.get("text") or "")) for t, rig, o in reversed(miss[-25:]))
     marshalsec = """<div class="tiles" style="margin-top:0">%s</div><p class="m">Large number: past %d days. Small number: everything on record since %s. Answered is Marshal's replies against the calls it heard.</p>
@@ -649,9 +656,9 @@ def build_squadron(ctx, built, out, days):
 <tr><th>Pilot</th><th>All</th><th>Past %d days</th><th>I</th><th>II</th><th>III</th><th>Last check-in</th><th>Passes</th><th>Grade avg</th><th>Correct</th><th>Wrong</th><th>Calls not understood</th></tr>%s</table></div>
 <p class="m">A pilot's name opens their Marshal cards. <b>Flew the boat with no Marshal check-in on record:</b> %s.</p>
 <h2>Case III approaches, step by step</h2><div class="tw"><table><tr><th>Checked in</th><th>Server</th><th>Pilot</th><th>Assigned</th><th>In the hold</th><th>Commence</th><th>Platform</th><th>Dirty up</th><th>To Paddles</th><th>Time in hold</th><th>Pass that followed</th></tr>%s</table></div>
-<p class="m">A time is when Marshal logged that step; a dash means Marshal never logged it for that approach.</p>
-<h2>Latest check-ins</h2><div class="tw"><table><tr><th>Checked in</th><th>Server</th><th>Pilot</th><th>Case</th><th>Stack position</th><th>Assigned</th><th>Pass that followed</th></tr>%s</table></div>
-<p class="m">The latest 25 of %d. Click the square for the pass card and the Marshal card of that approach.</p>
+<p class="m">Click an approach for its Marshal diagram. A time is when Marshal logged that step; a dash means Marshal never logged it for that approach.</p>
+<h2>Every check-in</h2><div class="tw"><table><tr><th>Checked in</th><th>Server</th><th>Pilot</th><th>Case</th><th>Stack position</th><th>Assigned</th><th>Pass that followed</th></tr>%s</table></div>
+<p class="m">All %d, newest first. Click a check-in for its Marshal diagram: the track from above and the stack. The coloured square opens the pass that followed.</p>
 <h2>Calls Marshal did not understand</h2><div class="tw"><table><tr><th>When</th><th>Server</th><th>Pilot</th><th>What Marshal heard</th></tr>%s</table></div>
 <p class="m">The latest 25 of %d, as the speech recognition wrote them. These are Marshal's misses, not the pilot's.</p>""" % (
         mtiles, days, min(r["checkin"] for r in recs).strftime("%d %b %Y") if recs else "-", days, "".join(mrow) or "<tr><td colspan='12' class='mu'>No check-ins on record.</td></tr>",
