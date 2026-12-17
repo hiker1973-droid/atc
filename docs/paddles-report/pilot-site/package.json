@@ -1,0 +1,8 @@
+{
+  "name": "pilot-site",
+  "private": true,
+  "description": "Sign-in (Discord) and upload for the VMFA-225 pilot records site built by ../site_build.py",
+  "devDependencies": {
+    "wrangler": "^4.176.0"
+  }
+}
