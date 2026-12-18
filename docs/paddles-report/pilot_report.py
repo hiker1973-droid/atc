@@ -45,7 +45,7 @@ RESULT = {"trap": "Trap", "bolter": "Bolter", "wave off": "Wave-off"}
 # Each line is rated on the period's passes; the overall rating is the worst line. (pass at or above, fail below) for the
 # first two; cut passes are rated as a share of the passes (operator 2026-12-17: "change the cut rule to a share of
 # passes"): under CUT_SHARE[0] percent is a pass, over CUT_SHARE[1] is a fail. Fewer than MIN_PASSES passes: not assessed.
-STANDARD = {"avg": (3.0, 2.5), "boarding": (80.0, 60.0)}
+STANDARD = {"avg": (2.8, 2.5), "boarding": (80.0, 60.0)}
 CUT_SHARE = (5.0, 10.0)
 AVG_LAST = 10
 MIN_PASSES = 1
