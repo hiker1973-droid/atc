@@ -37,7 +37,7 @@ esc = pr.esc
 # carrying data-lso for anyone else (the local preview shows everything).
 LSO = " data-lso"
 LSO_TABS = {"readiness", "report", "summary"}
-RATING = {"PASS": "#3fb950", "NEEDS WORK": "#e8b400", "FAIL": "#f85149", "NEEDS QUAL": "#ffd633", "NOT ASSESSED": "#8b949e"}
+RATING = {"PASS": "#3fb950", "NEEDS WORK": "#f0883e", "FAIL": "#f85149", "NEEDS QUAL": "#ffd633", "NOT ASSESSED": "#8b949e"}
 
 
 def rating_cell(overall):

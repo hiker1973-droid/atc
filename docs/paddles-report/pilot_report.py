@@ -52,7 +52,7 @@ MIN_PASSES = 1
 # No pass in the past QUAL_DAYS days: the rating is NEEDS QUAL whatever the lines say (operator 2026-12-18: "if no
 # passes in past 30 days say needs qual (yellow box)"). Shown as a filled yellow box, see box_style.
 QUAL_DAYS = 30
-RATING = {"PASS": "#1f6b00", "NEEDS WORK": "#b26a00", "FAIL": "#b3261e", "NEEDS QUAL": "#8a6d00", "NOT ASSESSED": "#555"}
+RATING = {"PASS": "#1f6b00", "NEEDS WORK": "#d4600a", "FAIL": "#b3261e", "NEEDS QUAL": "#8a6d00", "NOT ASSESSED": "#555"}
 
 
 def box_style(overall, colours):
