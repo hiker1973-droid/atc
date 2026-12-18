@@ -49,7 +49,17 @@ STANDARD = {"avg": (3.0, 2.5), "boarding": (80.0, 60.0)}
 CUT_SHARE = (5.0, 10.0)
 AVG_LAST = 10
 MIN_PASSES = 1
-RATING = {"PASS": "#1f6b00", "NEEDS WORK": "#b26a00", "FAIL": "#b3261e", "NOT ASSESSED": "#555"}
+# No pass in the past QUAL_DAYS days: the rating is NEEDS QUAL whatever the lines say (operator 2026-12-18: "if no
+# passes in past 30 days say needs qual (yellow box)"). Shown as a filled yellow box, see box_style.
+QUAL_DAYS = 30
+RATING = {"PASS": "#1f6b00", "NEEDS WORK": "#b26a00", "FAIL": "#b3261e", "NEEDS QUAL": "#8a6d00", "NOT ASSESSED": "#555"}
+
+
+def box_style(overall, colours):
+    """Inline style for the overall rating box: NEEDS QUAL is a filled yellow box, the rest a coloured outline."""
+    if overall == "NEEDS QUAL":
+        return "border-color:#e8b400;background:#ffd633;color:#1a1a1a"
+    return "border-color:%s;color:%s" % (colours[overall], colours[overall])
 
 
 def assess(recent):
@@ -71,6 +81,9 @@ def assess(recent):
                  "PASS" if share < CUT_SHARE[0] else "NEEDS WORK" if share <= CUT_SHARE[1] else "FAIL"))
     if st["n"] < MIN_PASSES:
         return "NOT ASSESSED", rows
+    newest = max(p["t"] for p in recent)
+    if newest < dt.datetime.now(newest.tzinfo) - dt.timedelta(days=QUAL_DAYS):
+        return "NEEDS QUAL", rows
     order = ["PASS", "NEEDS WORK", "FAIL"]
     return max((r[3] for r in rows), key=order.index), rows
 
@@ -489,12 +502,13 @@ def build(want, days=30, sample=False, cards=6, web=None):
         web["patch"] if web else "file:///" + os.path.join(os.path.dirname(HERE), "vsfg7_patch.png").replace("\\", "/"), '<span class="stamp">SAMPLE</span>' if sample else "",
         "".join("<tr><td class='k'>%s</td><td>%s</td></tr>" % kv for kv in memo))]
     overall, lines = assess(plist)   # every pass on record (operator, 2026-12-17)
-    parts.append("""<div class="sec"><h2>Assessment (all %d passes on record)</h2><div class="as"><div class="ov" style="border-color:%s;color:%s"><b>%s</b><span>Overall</span></div>
+    parts.append("""<div class="sec"><h2>Assessment (all %d passes on record)</h2><div class="as"><div class="ov" style="%s"><b>%s</b><span>Overall</span></div>
 <table><tr><th>Measure</th><th>Standard</th><th>Result</th><th>Rating</th></tr>%s</table></div>
 <p class="m" style="margin:2px 0 0">Computed; the overall rating is the lowest line%s.</p></div>""" % (
-        len(plist), RATING[overall], RATING[overall], overall,
+        len(plist), box_style(overall, RATING), overall,
         "".join("<tr><td class='n'>%s</td><td>%s</td><td class='n'>%s</td><td class='n' style='color:%s'>%s</td></tr>" % (m, std, res, RATING[r], r) for m, std, res, r in lines),
-        " (fewer than %d passes: not assessed)" % MIN_PASSES if overall == "NOT ASSESSED" else ""))
+        " (fewer than %d passes: not assessed)" % MIN_PASSES if overall == "NOT ASSESSED" else
+        " (no pass in the past %d days: needs qual)" % QUAL_DAYS if overall == "NEEDS QUAL" else ""))
     parts.append("""<div class="sec"><h2>Summary</h2><table class="sum"><tr><th></th><th>Passes</th><th>Traps</th><th>Bolters</th><th>Wave-offs</th><th>Boarding rate</th><th>Grade average</th><th>3-wire</th><th>Flight time</th></tr>%s%s</table>
 <div class="cq"><div><b>%d of %d</b><span>CQ day traps since %s</span></div><div><b>%d of %d</b><span>CQ night traps (Case III)</span></div><div><b>%s</b><span>Grade average, last 10 passes</span></div><div><b class="t">%s</b><span>Most common LSO remark (%s passes)</span></div></div></div>""" % (
         summary_row("Past %d days" % days, recent, hrs_new), summary_row("All passes", plist, hrs_all),
