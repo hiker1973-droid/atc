@@ -491,7 +491,7 @@ def build(want, days=30, sample=False, cards=6, web=None):
     overall, lines = assess(plist)   # every pass on record (operator, 2026-12-17)
     parts.append("""<div class="sec"><h2>Assessment (all %d passes on record)</h2><div class="as"><div class="ov" style="border-color:%s;color:%s"><b>%s</b><span>Overall</span></div>
 <table><tr><th>Measure</th><th>Standard</th><th>Result</th><th>Rating</th></tr>%s</table></div>
-<p class="m" style="margin:2px 0 0">Computed; the overall rating is the lowest line%s. The reviewing LSO's assessment (paragraph 10) governs.</p></div>""" % (
+<p class="m" style="margin:2px 0 0">Computed; the overall rating is the lowest line%s.</p></div>""" % (
         len(plist), RATING[overall], RATING[overall], overall,
         "".join("<tr><td class='n'>%s</td><td>%s</td><td class='n'>%s</td><td class='n' style='color:%s'>%s</td></tr>" % (m, std, res, RATING[r], r) for m, std, res, r in lines),
         " (fewer than %d passes: not assessed)" % MIN_PASSES if overall == "NOT ASSESSED" else ""))
@@ -573,11 +573,10 @@ def build(want, days=30, sample=False, cards=6, web=None):
 <p class="m">Graded by the tower the same way Paddles grades a pass (TD touchdown; LNG long, LRO long roll-out, SINK high sink rate, HARD hard landing). Touchdown is metres past the threshold, off the centreline, and the sink rate. %d graded approaches since %s.</p></div>""" % (
             "".join(rows), len(landings), landings[0]["t"].strftime("%d %b")))
 
-    # ---- review: the last numbered paragraph
-    parts.append("""<div class="sec"><h2>Review</h2><div class="rev"><b>Reviewing LSO assessment:</b> <span class="bx"></span> PASS <span class="bx"></span> NEEDS WORK <span class="bx"></span> FAIL <span style="float:right">Computed: <b style="color:%s">%s</b></span><br><b>Remarks</b>%s
-<div class="sig"><div>Reviewing LSO</div><div>Date</div><div>Pilot acknowledgement / date</div></div></div>
-<div class="ft">Source: Paddles, Marshal and tower logs of the Day, Night and Foothold servers and the server's pilot statistics.%s Times are real time at the dev box.</div></div>""" % (
-        RATING[overall], overall, '<div class="ln"></div>' * 3, " Field-landing data run through %s." % dt.date.fromisoformat(health_to).strftime("%d %b %Y") if landings and health_to else ""))
+    # (the Review paragraph - tick boxes, remark lines, signatures - was removed 2026-12-17, operator: blank lines are
+    # no use on a page; typed review notes, if wanted, belong on the site)
+    parts.append("""<div class="ft">Source: Paddles, Marshal and tower logs of the Day, Night and Foothold servers and the server's pilot statistics.%s Times are real time at the dev box.</div>""" % (
+        " Field-landing data run through %s." % dt.date.fromisoformat(health_to).strftime("%d %b %Y") if landings and health_to else ""))
 
     # ---- the last traps' pass cards, newest first, two to a page
     traps = [p for p in logged if p.get("rig") and p["outcome"] == "trap"][-cards:] if cards else []
