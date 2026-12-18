@@ -46,7 +46,7 @@ RESULT = {"trap": "Trap", "bolter": "Bolter", "wave off": "Wave-off"}
 # first two; cut passes are rated as a share of the passes (operator 2026-12-17: "change the cut rule to a share of
 # passes"): under CUT_SHARE[0] percent is a pass, over CUT_SHARE[1] is a fail. Fewer than MIN_PASSES passes: not assessed.
 STANDARD = {"avg": (2.8, 2.5), "boarding": (75.0, 60.0)}
-CUT_SHARE = (5.0, 10.0)
+CUT_SHARE = (5.0, 15.0)
 AVG_LAST = 10
 MIN_PASSES = 1
 # No pass in the past QUAL_DAYS days: the rating is NEEDS QUAL whatever the lines say (operator 2026-12-18: "if no
