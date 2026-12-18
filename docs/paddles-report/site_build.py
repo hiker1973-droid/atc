@@ -65,6 +65,11 @@ td{padding:6px 8px;border-bottom:1px solid var(--soft);vertical-align:top}td.n{f
 tr.med td{background:#1c2330;font-weight:700;color:var(--ink)}td.c{font-family:Consolas,monospace;font-size:12.5px}.nw{white-space:nowrap}th.grp{text-align:center;color:var(--ink)}td.gap{width:18px}
 .sq{display:inline-block;min-width:26px;height:26px;line-height:26px;text-align:center;font-weight:700;font-size:13px;border-radius:3px;margin:1px;padding:0 4px}.sq.c3{border-radius:50%}.sq.s{min-width:22px;height:22px;line-height:22px;font-size:12px}
 .solobar{display:none;margin:0 0 10px}#traps.solo .solobar{display:block}#traps.solo .chips,#traps.solo .listnote,#traps.solo tr[data-k]:not(.keep),#traps.solo tr.det:not(.keep){display:none}
+.rigs{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;margin-top:14px}.rh{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:700}.rh b{color:var(--ink);font-size:17px}
+.sts{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0;font-size:13px}.st i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+table.kv{table-layout:fixed}table.kv td{padding:3px 8px 3px 0;border:0;font-size:13.5px;overflow-wrap:anywhere}table.kv td:first-child{color:var(--mut);white-space:nowrap;width:120px}
+.rg{margin-top:6px;font-size:13px}.chip{display:inline-block;background:var(--soft);border-radius:10px;padding:1px 8px;margin:2px 2px 0 0;font-size:12px}
+.al{font-size:12.5px;padding:3px 8px;border-left:3px solid #e8b400;background:#2a2410;margin-top:3px}.al.error{border-color:#f85149;background:#2d1215}
 a.pl,a.pl:hover{text-decoration:none}a.pl:hover .sq{box-shadow:0 0 0 2px #fff}
 .sq[style*="#000000"]{outline:1px solid #484f58;outline-offset:-1px}.mo{display:inline-block;font-size:11px;color:var(--mut);margin:0 4px 0 10px;text-transform:uppercase}
 .leg{font-size:12px;color:var(--mut);margin-top:6px}.leg .sq{min-width:13px;height:13px;line-height:13px;font-size:0;vertical-align:middle}
@@ -157,10 +162,10 @@ def trend(plist):
 
 def shell(title, sub, body, root, right="", script=True):
     return """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>%s</title><style>%s</style></head>
-<body><header><a href="%sindex.html"><img src="%spatch.png" alt=""></a><div><div class="t">VMFA-225 Vikings &middot; Pilot Records</div><div class="s">%s</div></div><div class="r"><a href="%sindex.html">Greenie board</a> &nbsp;&middot;&nbsp; <a href="%ssquadron.html">Squadron reports</a>%s</div></header>
+<body><header><a href="%sindex.html"><img src="%spatch.png" alt=""></a><div><div class="t">VMFA-225 Vikings &middot; Pilot Records</div><div class="s">%s</div></div><div class="r"><a href="%sindex.html">Greenie board</a> &nbsp;&middot;&nbsp; <a href="%ssquadron.html">Squadron reports</a><span data-lso> &nbsp;&middot;&nbsp; <a href="%sstatus.html">Server status</a></span>%s</div></header>
 <div class="pv">Local preview on the dev box. Nothing here is online.</div>
 <main>%s<footer>Built %s from the Paddles, Marshal and tower logs of the Day, Night and Foothold servers. Times are real time at the dev box.</footer></main>%s</body></html>""" % (
-        esc(title), CSS, root, root, sub, root, root, right, body, dt.datetime.now().strftime("%d %b %Y %H:%M"), "<script>%s</script>" % JS if script else "")
+        esc(title), CSS, root, root, sub, root, root, root, right, body, dt.datetime.now().strftime("%d %b %Y %H:%M"), "<script>%s</script>" % JS if script else "")
 
 
 def cached(path, make, force):
@@ -704,6 +709,87 @@ def build_squadron(ctx, built, out, days):
         "".join("<a href='#%s'%s>%s</a>" % (k, LSO if k in LSO_TABS else "", esc(t)) for k, t, _ in tabs), "".join("<section id='%s'%s>%s</section>" % (k, LSO if k in LSO_TABS else "", b) for k, _, b in tabs))
     open(os.path.join(out, "squadron.html"), "w", encoding="utf-8").write(shell("Squadron reports - VMFA-225 Pilot Records", "<a href='index.html'>Greenie board</a> &rsaquo; Squadron reports", body, ""))
 
+LAUNCHER = "http://127.0.0.1:7000"   # the dev box's own Readback launcher; it already gathers every rig
+
+
+def _get(path, timeout=40):
+    import json
+    import urllib.request
+    with urllib.request.urlopen(LAUNCHER + path, timeout=timeout) as r:
+        return json.loads(r.read().decode("utf-8", "replace"))
+
+
+def build_status(out):
+    """status.html: a read-only snapshot of the Readback fleet for command (operator 2026-12-17: "build the status
+    page, command only"). A copy of what the launcher's fleet page knows, taken when the site is built; nothing on the
+    LAN is reachable from the page and it has no controls. No addresses, process ids or clock readings are written, so
+    the page only changes (and is only uploaded again) when the fleet's state does."""
+    dot = lambda ok, lab, note="": '<span class="st"><i style="background:%s"></i>%s%s</span>' % (
+        "#3fb950" if ok is True else "#8b949e" if ok is None else "#f85149", esc(lab), (" <span class='mu'>%s</span>" % esc(note)) if note else "")
+    try:
+        fleet = _get("/api/fleet")
+    except Exception as e:  # the launcher is down: say so, plainly
+        body = "<h1>Server status</h1><div class='panel' style='border-color:#f85149;margin-top:14px'><b style='color:#f85149'>The Readback launcher on the dev box did not answer.</b><div class='m'>%s</div></div>" % esc(str(e)[:200])
+        open(os.path.join(out, "status.html"), "w", encoding="utf-8").write(shell("Server status - VMFA-225 Pilot Records", "<a href='index.html'>Greenie board</a> &rsaquo; Server status", body, "", script=False))
+        return
+    try:
+        el = _get("/api/elevenlabs-fleet")
+    except Exception:
+        el = None
+    known = [(cs, label.split("|")[-1].strip().lower()) for cs, label, _, _ in gp.roster()]
+    cards, up, running, flying_all, alerts_all = [], 0, 0, [], 0
+    for r in fleet:
+        h, v, air, mis = r.get("health") or {}, r.get("version") or {}, r.get("air") or {}, r.get("mission") or {}
+        roles = r.get("running") or []
+        running += len(roles)
+        online = bool(r.get("hostUp") and r.get("launcherUp"))
+        up += online
+        state, col = ("Online", "#3fb950") if online else ("Launcher down", "#e8b400") if r.get("hostUp") else ("Offline", "#f85149")
+        gci = h.get("gci")
+        idle = None if not roles else False   # a rig running no ATC needs no SRS or Tacview: grey, not red
+        dots = [dot(True if h.get("srs") else idle, "SRS"), dot(True if h.get("tacview") else idle, "Tacview"), dot(bool(h.get("openai")), "OpenAI"),
+                dot(None if gci in (None, "absent") else gci == "online" and not h.get("gciOffStation"), "GCI",
+                    "not installed" if gci in (None, "absent") else "off station" if h.get("gciOffStation") else h.get("gciRadars") or gci)]
+        by = collections.defaultdict(list)
+        for x in roles:
+            by[x.get("region") or "-"].append(re.sub(r"^vSFG-7 | \([^)]*\)$", "", x.get("name") or "?"))
+        rolehtml = "".join("<div class='rg'><b>%s</b> <span class='mu'>%d roles</span><div>%s</div></div>" % (
+            esc(k.capitalize()), len(vs), " ".join("<span class='chip'>%s</span>" % esc(n) for n in sorted(vs))) for k, vs in sorted(by.items())) or "<div class='mu'>No ATC roles running.</div>"
+        contacts = air.get("contacts") or []
+        flying = sorted({c.get("callsign") or "" for c in contacts if any(cs in (c.get("callsign") or "").lower() or (nm and nm in (c.get("callsign") or "").lower()) for cs, nm in known)})
+        flying_all += flying
+        al = collections.Counter((a.get("level") or "warn", re.sub(r"\s+in\s*$", "", re.sub(r"\d+s\b", "", a.get("message") or "").strip())) for a in r.get("alerts") or [])
+        alerts_all += len(al)
+        alhtml = "".join("<div class='al %s'>%s%s</div>" % (lv, esc(msg), "") for (lv, msg), n in sorted(al.items())[:6])
+        cards.append("""<div class="panel rig" style="border-top:4px solid %s"><div class="rh"><b>%s</b><span style="color:%s">%s</span></div>
+<div class="sts">%s</div>
+<table class="kv"><tr><td>Mission</td><td>%s</td></tr><tr><td>Theatre</td><td>%s</td></tr><tr><td>Build</td><td>%s</td></tr>
+<tr><td>In the air</td><td>%s</td></tr><tr><td>Squadron pilots</td><td>%s</td></tr></table>
+<div class="cap">ATC running (%d)</div>%s%s</div>""" % (
+            col, esc(r.get("label") or r.get("name") or "?"), col, state, "".join(dots),
+            esc(re.sub(r"\.miz$", "", mis.get("name") or "")) or "<span class='mu'>none loaded</span>", esc(mis.get("theatre") or "-"),
+            ("%s%s <span class='mu'>built %s</span>" % (esc(v.get("short") or "?"), " (local changes)" if v.get("modified") else "", esc((v.get("time") or "")[:10]))) if v else "<span class='mu'>unknown</span>",
+            ("%d aircraft (%d blue, %d red), %d on the ground" % (air.get("airborne", 0), air.get("blue", 0), air.get("red", 0), air.get("onGround", 0))) if air.get("connected") else "<span class='mu'>Tacview not connected</span>",
+            esc(", ".join(flying)) or "<span class='mu'>none</span>", len(roles), rolehtml,
+            ("<div class='cap'>Alerts, past 5 minutes</div>" + alhtml) if alhtml else ""))
+    vers = {(r.get("version") or {}).get("short") for r in fleet if (r.get("running") or [])}
+    tiles = [("%d of %d" % (up, len(fleet)), "Rigs online"), (running, "ATC roles running"), (len(flying_all), "Squadron pilots flying"),
+             (alerts_all, "Active alerts"), ("Same" if len(vers) <= 1 else "Mixed", "Build across the rigs")]
+    elhtml = ""
+    if el:
+        pct = el.get("percent") or 0
+        lvl = {"ok": "#3fb950", "warn": "#e8b400"}.get(el.get("level"), "#f85149")
+        elhtml = """<h2>ElevenLabs voice credits</h2><div class="panel"><div class="rh"><b>%s of %s used (%.0f%%)</b><span style="color:%s">%s</span></div>
+<div class="bar"><div style="width:%d%%;background:%s"></div></div><div class="m">Resets %s. Projected at this rate: %s by the reset. By rig this period: %s.</div></div>""" % (
+            format(el.get("credits", 0), ","), format(el.get("quota", 0), ","), pct, lvl, esc((el.get("level") or "").upper()), min(100, round(pct)), lvl,
+            esc((el.get("periodEnd") or "")[:10]), format(el.get("projected", 0), ","),
+            esc(", ".join("%s %s" % (x.get("label"), format(x.get("credits", 0), ",")) for x in el.get("rigs") or [] if x.get("credits"))) or "none")
+    body = """<h1>Server status</h1><div class="sub">Command only &middot; read-only copy of the Readback fleet page &middot; checked every 15 minutes, uploaded again only when something has changed</div>
+<div class="tiles">%s</div><div class="rigs">%s</div>%s
+<p class="m">Squadron pilots are aircraft whose callsign matches the roster. This page cannot start, stop or update anything; that is done on the Readback dashboard on the LAN.</p>""" % (
+        "".join('<div class="tile"><b>%s</b><span>%s</span></div>' % (v, esc(k)) for v, k in tiles), "".join(cards), elhtml)
+    open(os.path.join(out, "status.html"), "w", encoding="utf-8").write(shell("Server status - VMFA-225 Pilot Records", "<a href='index.html'>Greenie board</a> &rsaquo; Server status", body, "", script=False))
+
 
 def build_index(ctx, built, out):
     names = {cs: label for cs, label, _, _ in gp.roster()}
@@ -741,6 +827,7 @@ def main():
     built = {cs for cs in (build_pilot(a, ctx, days, "--force" in sys.argv, out) for a in args) if cs}
     build_index(ctx, built, out)
     build_squadron(ctx, built, out, days)
+    build_status(out)
     print(os.path.join(out, "index.html"))
     return 0
 

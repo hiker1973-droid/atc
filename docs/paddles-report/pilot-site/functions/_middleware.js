@@ -133,7 +133,7 @@ export async function onRequest(context) {
 
   const who = await unseal(cookies(request)[COOKIE], env.SESSION_SECRET);
   if (!who) return signIn(url.pathname + url.search);
-  if (!who.lso && /\/report(\.pdf|\.html)?$/i.test(url.pathname)) return page("LSO only", "<p>This report is for LSOs and command.</p>", 403);
+  if (!who.lso && /\/(report|status)(\.pdf|\.html)?$/i.test(url.pathname)) return page("Command only", "<p>This page is for LSOs and command.</p>", 403);
 
   const res = await context.next();
   const out = new Response(res.body, res);
