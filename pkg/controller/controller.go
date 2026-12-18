@@ -1727,8 +1727,24 @@ func normalizeCallsign(text string) string {
 	// word that merely contains "veta" is touched. Backstop to the radio-based
 	// merge in reconcileOrigin.
 	text = vetaRe.ReplaceAllString(text, "Venom$1")
+	// "Tower, Raider zero three three, green check, ready to taxi" (Kutaisi
+	// 2026-12-17 23:32) went unanswered as a call with no callsign: Whisper
+	// wrote the modex in words. Only after a squadron word, three digits.
+	text = spokenModexRe.ReplaceAllStringFunc(text, func(m string) string {
+		f := strings.Fields(strings.ReplaceAll(m, "-", " "))
+		out := ""
+		for _, w := range f[1:] {
+			out += spokenDigit[strings.ToLower(w)]
+		}
+		return f[0] + " " + out
+	})
 	return text
 }
+
+var spokenDigit = map[string]string{"zero": "0", "one": "1", "two": "2", "three": "3", "four": "4", "five": "5",
+	"six": "6", "seven": "7", "eight": "8", "nine": "9", "niner": "9"}
+
+var spokenModexRe = regexp.MustCompile(`(?i)\b(?:Raider|Venom|Viper)(?:[\s-]+(?:zero|one|two|three|four|five|six|seven|eight|niner|nine)\b){3}`)
 
 var vetaRe = regexp.MustCompile(`(?i)\bvett?a\b([\s-]*\d)`)
 

@@ -309,3 +309,19 @@ func TestTankerShellAndClippedCallsign(t *testing.T) {
 		t.Errorf("wrongly merged: %q", r)
 	}
 }
+
+// Foothold 2026-12-17 19:23: "sliding under for starboard side hose" was cleared
+// to the port basket; "side" between the side and the hose lost the side.
+func TestTankerSideWordBetween(t *testing.T) {
+	for _, c := range []struct{ text, want string }{
+		{"Raider 310, sliding under for starboard side hose", "cleared starboard basket."},
+		{"Raider 310, moving to portside basket", "cleared port basket."},
+		{"Raider 310, moving to port side drogue", "cleared port basket."},
+	} {
+		tn := testTanker()
+		tn.Response("Texaco 1-1, Raider 310, intent to refuel, request 4.0", "Raider 310")
+		if got := tn.Response(c.text, "Raider 310"); !strings.HasSuffix(got, c.want) {
+			t.Errorf("%q: got %q, want ...%q", c.text, got, c.want)
+		}
+	}
+}

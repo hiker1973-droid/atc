@@ -173,3 +173,17 @@ func TestParseIntentCallsignRepairs20261015(t *testing.T) {
 		}
 	}
 }
+
+// Kutaisi 2026-12-17 23:32: the modex in words went unanswered as "no callsign".
+func TestExtractCallsignSpokenModex(t *testing.T) {
+	for text, want := range map[string]string{
+		"Tower, Raider zero three three, green check, ready to taxi.": "Raider 033",
+		"Kutaisi Tower, Venom two zero one, ready to taxi.":           "Venom 201",
+		"Kutaisi Tower, Raider three-zero-niner, holding short.":       "Raider 309",
+		"Kutaisi Tower, Viper one one, ready to taxi.":                 "Viper one one", // a flight member, not a modex: left alone
+	} {
+		if got := extractCallsign(text, "Kutaisi Tower"); got != want {
+			t.Errorf("%q: got %q, want %q", text, got, want)
+		}
+	}
+}

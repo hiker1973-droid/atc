@@ -232,7 +232,9 @@ var (
 	tankerTrailRe       = regexp.MustCompile(`\b(mile trail|in trail|trail|one mile|1 mile|astern)\b`)
 	tankerEstablishedRe = regexp.MustCompile(`\b(established|establish(ing)?|in position|stabilized|in place)\b`)
 	tankerObservationRe = regexp.MustCompile(`\bobservation\b`)
-	tankerBasketRe      = regexp.MustCompile(`\b(?:(port|starboard|left|right)\s+)?(basket|drogue|hose|boom)\b`)
+	// "starboard side hose" / "portside basket" name a side too: Foothold 2026-12-17
+	// 19:23 "sliding under for starboard side hose" was cleared to the port basket.
+	tankerBasketRe      = regexp.MustCompile(`\b(?:(port|starboard|left|right)(?:\s*side)?\s+)?(basket|drogue|hose|boom)\b`)
 	tankerMovingRe      = regexp.MustCompile(`\b(moving|move|request(ing)?|cleared?)\b`)
 	tankerPreContactRe  = regexp.MustCompile(`\bpre-?\s?contact\b`)
 	// "Ready pre-contact": the pilot asking for contact (operator 2026-10-24:
