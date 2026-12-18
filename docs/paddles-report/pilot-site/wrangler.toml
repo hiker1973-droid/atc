@@ -1,0 +1,10 @@
+# The Cloudflare Pages project behind https://vmfa225-pilots.pages.dev
+# (secrets are not here: see README.md; they live in the project's secret store)
+name = "vmfa225-pilots"
+compatibility_date = "2026-12-17"
+pages_build_output_dir = "../../../../Users/afhin/OneDrive/Desktop/SKYEYE ATC Dev/Pilot Site Preview"
+
+# Region-switch requests waiting for the dev box (functions/_middleware.js, switch_agent.py)
+[[kv_namespaces]]
+binding = "QUEUE"
+id = "43bc46d190fa4afe8e629c34c71e75d1"

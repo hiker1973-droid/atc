@@ -13,6 +13,8 @@
 //   MEMBER_ROLE_ID                             the role that lets a pilot in (comma list allowed)
 //   LSO_ROLE_IDS                               comma list of roles that also see the LSO-only parts
 //   SESSION_SECRET                             a long random string; signs the cookie
+//   AGENT_KEY                                  the dev box's key for /api/agent/sync (region switching)
+// and the QUEUE store (a KV namespace, bound in wrangler.toml) for region-switch requests.
 
 const SESSION_DAYS = 7;
 const COOKIE = "pr_session";
@@ -120,6 +122,73 @@ async function callback(url, request, env) {
   return new Response(null, { status: 302, headers });
 }
 
+// ---------------------------------------------------------------- switching a rig's ATC region (command only)
+//
+// Command asks on the status page; the request waits in the QUEUE store; the dev box (switch_agent.py, every minute)
+// collects it and tells that rig's launcher on the LAN. The dev box only ever calls out: nothing here can reach the
+// LAN, and a request can only name a rig and a region the dev box itself listed.
+//   state  what the dev box last reported: {at, rigs: {name: {label, online, current[], regions[], flying[]}}}
+//   queue  requests not finished yet       log  the last 40 finished requests
+const STALE_S = 600; // no word from the dev box for this long: it is not running, so take no requests
+const json = (obj, status) => new Response(JSON.stringify(obj), { status: status || 200, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+const kvGet = async (env, key, def) => (await env.QUEUE.get(key, "json")) ?? def;
+const kvPut = (env, key, value) => env.QUEUE.put(key, JSON.stringify(value));
+const fresh = (state) => state && state.at && Date.now() / 1000 - state.at < STALE_S;
+
+async function agentSync(request, env) {
+  const key = (request.headers.get("Authorization") || "").replace(/^Bearer /, "");
+  if (!env.AGENT_KEY || key.length !== env.AGENT_KEY.length || key !== env.AGENT_KEY) return json({ error: "no" }, 401);
+  if (request.method !== "POST") return json({ error: "POST" }, 405);
+  const body = await request.json().catch(() => ({}));
+  if (body.state) await kvPut(env, "state", body.state);
+  let queue = await kvGet(env, "queue", []);
+  let changed = false;
+  if (body.results && body.results.length) {
+    const log = await kvGet(env, "log", []);
+    for (const res of body.results) {
+      const req = queue.find((q) => q.id === res.id);
+      if (!req) continue;
+      queue = queue.filter((q) => q.id !== res.id);
+      log.unshift({ ...req, status: res.ok ? "done" : "failed", message: String(res.message || "").slice(0, 300), doneAt: Math.floor(Date.now() / 1000) });
+    }
+    await kvPut(env, "log", log.slice(0, 40));
+    changed = true;
+  }
+  const todo = queue.filter((q) => q.status === "queued");
+  for (const q of todo) { q.status = "running"; changed = true; }
+  if (changed) await kvPut(env, "queue", queue);
+  return json({ todo });
+}
+
+async function switchApi(url, request, env, who) {
+  if (!who.lso) return json({ error: "Command only." }, 403);
+  const state = await kvGet(env, "state", null);
+  let queue = await kvGet(env, "queue", []);
+  if (request.method === "GET") return json({ state, fresh: !!fresh(state), queue, log: await kvGet(env, "log", []), me: who.name });
+  if (request.method !== "POST") return json({ error: "POST" }, 405);
+  if (request.headers.get("Origin") !== url.origin) return json({ error: "Refused: not sent from this site." }, 403);
+  const body = await request.json().catch(() => ({}));
+  if (url.pathname === "/api/switch/cancel") {
+    const req = queue.find((q) => q.id === body.id);
+    if (!req || req.status !== "queued") return json({ error: "Too late to cancel: the dev box has already picked it up." }, 409);
+    await kvPut(env, "queue", queue.filter((q) => q.id !== body.id));
+    return json({ ok: true });
+  }
+  if (!fresh(state)) return json({ error: "The dev box has not reported for over 10 minutes, so nothing would carry this out. No request was made." }, 503);
+  const rig = state.rigs && state.rigs[body.rig];
+  if (!rig) return json({ error: "Unknown server." }, 400);
+  if (!rig.online) return json({ error: rig.label + " is offline." }, 409);
+  if (!(rig.regions || []).includes(body.region)) return json({ error: "That region is not available on " + rig.label + "." }, 400);
+  if ((rig.current || []).length === 1 && rig.current[0] === body.region) return json({ error: rig.label + " is already on " + body.region + "." }, 409);
+  if (queue.some((q) => q.rig === body.rig)) return json({ error: "A switch for " + rig.label + " is already waiting." }, 409);
+  if ((rig.flying || []).length && !body.confirm) return json({ needConfirm: true, flying: rig.flying }, 409);
+  const req = { id: b64u(crypto.getRandomValues(new Uint8Array(9))), rig: body.rig, label: rig.label, from: rig.current || [], region: body.region,
+    by: who.name, byId: who.id, at: Math.floor(Date.now() / 1000), confirmed: !!body.confirm, flying: rig.flying || [], status: "queued" };
+  queue.push(req);
+  await kvPut(env, "queue", queue);
+  return json({ ok: true, request: req });
+}
+
 export async function onRequest(context) {
   const { request, env } = context;
   const url = new URL(request.url);
@@ -130,10 +199,12 @@ export async function onRequest(context) {
   if (url.pathname === "/auth/callback") return callback(url, request, env);
   if (url.pathname === "/auth/logout") return page("Signed out", `<p>You are signed out.</p><a class="btn" href="/auth/login">Sign in with Discord</a>`, 200, [["Set-Cookie", setCookie(COOKIE, "", 0)]]);
   if (url.pathname === "/patch.png") return context.next(); // the sign-in page's badge
+  if (url.pathname === "/api/agent/sync") return agentSync(request, env); // the dev box, with its own key
 
   const who = await unseal(cookies(request)[COOKIE], env.SESSION_SECRET);
-  if (!who) return signIn(url.pathname + url.search);
-  if (!who.lso && /\/(report|status)(\.pdf|\.html)?$/i.test(url.pathname)) return page("Command only", "<p>This page is for LSOs and command.</p>", 403);
+  if (!who) return url.pathname.startsWith("/api/") ? json({ error: "Sign in again." }, 401) : signIn(url.pathname + url.search);
+  if (url.pathname === "/api/switch" || url.pathname === "/api/switch/cancel") return switchApi(url, request, env, who);
+  if (!who.lso && /\/(report|status|command)(\.pdf|\.html)?$/i.test(url.pathname)) return page("Command only", "<p>This page is for LSOs and command.</p>", 403);
 
   const res = await context.next();
   const out = new Response(res.body, res);

@@ -18,3 +18,25 @@ puts them online on Cloudflare Pages behind "Sign in with Discord".
 4. Set each secret with `npx wrangler pages secret put <NAME> --project-name vmfa225-pilots`:
    `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `GUILD_ID`, `MEMBER_ROLE_ID`, `LSO_ROLE_IDS`, `SESSION_SECRET`.
 5. `publish.cmd`
+
+## Command page and region switching
+
+`command.html` (command role only; refused to everyone else by `functions/_middleware.js`) holds pilot readiness with
+each pilot's reports, a read-only copy of the Readback fleet, and "Switch ATC region".
+
+Switching never opens the LAN to the internet:
+
+1. Command picks a server and a region on the page. The request is stored in the `QUEUE` store (a Cloudflare KV
+   namespace bound in `wrangler.toml`).
+2. The task **Readback Region Switch** runs `switch_agent.py` on the dev box every minute. It calls out to the site
+   with its own key (`%USERPROFILE%\readback-pilot-site-agent.txt`, the site's `AGENT_KEY` secret), reports what each
+   server is running and who is flying, and collects any request.
+3. It stops the regions running on that server and starts the one asked for, through the dev box's launcher, then
+   reports the outcome. The page shows it in the switch log.
+
+Safeguards: only the servers and regions the dev box itself listed; a second confirmation when squadron pilots are
+flying on that server; a request made with nobody flying is refused if someone has taken off since; no requests are
+taken when the dev box has been silent for 10 minutes; every switch is logged with who asked.
+
+To turn switching off, disable the task. Log: `Reports\_data\pilot-site-switch.log`.
+Test without touching a server: `python -I switch_agent.py --dry-run --once-verbose`.

@@ -3,7 +3,8 @@
 summary and the trap info"). This builds a LOCAL PREVIEW: nothing is uploaded or posted.
 
   index.html                 the squadron page: greenie board, links to the pilot pages that were built
-  squadron.html              squadron reports: readiness, trend, common faults, sessions, Marshal, leaderboards, participation, day against night
+  command.html               command only: pilot readiness and reports, Readback servers, switch ATC region
+  squadron.html              squadron reports: trend, common faults, sessions, Marshal, leaderboards, participation, day against night
   pilots/<callsign>.html     one pilot: overview (assessment, numbers, CQ, findings), traps (every pass, click one for
                              its pass card and Marshal card), pattern, Marshal, field landings, the PDF report
   pilots/<callsign>/*.png    the cards (kept between builds; --force draws them again)
@@ -162,7 +163,7 @@ def trend(plist):
 
 def shell(title, sub, body, root, right="", script=True):
     return """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>%s</title><style>%s</style></head>
-<body><header><a href="%sindex.html"><img src="%spatch.png" alt=""></a><div><div class="t">VMFA-225 Vikings &middot; Pilot Records</div><div class="s">%s</div></div><div class="r"><a href="%sindex.html">Greenie board</a> &nbsp;&middot;&nbsp; <a href="%ssquadron.html">Squadron reports</a><span data-lso> &nbsp;&middot;&nbsp; <a href="%sstatus.html">Server status</a></span>%s</div></header>
+<body><header><a href="%sindex.html"><img src="%spatch.png" alt=""></a><div><div class="t">VMFA-225 Vikings &middot; Pilot Records</div><div class="s">%s</div></div><div class="r"><a href="%sindex.html">Greenie board</a> &nbsp;&middot;&nbsp; <a href="%ssquadron.html">Squadron reports</a><span data-lso> &nbsp;&middot;&nbsp; <a href="%scommand.html">Command</a></span>%s</div></header>
 <div class="pv">Local preview on the dev box. Nothing here is online.</div>
 <main>%s<footer>Built %s from the Paddles, Marshal and tower logs of the Day, Night and Foothold servers. Times are real time at the dev box.</footer></main>%s</body></html>""" % (
         esc(title), CSS, root, root, sub, root, root, root, right, body, dt.datetime.now().strftime("%d %b %Y %H:%M"), "<script>%s</script>" % JS if script else "")
@@ -446,12 +447,13 @@ def build_squadron(ctx, built, out, days):
         cur["day"] += d >= cfg["day"]
         cur["night"] += n >= cfg["night"]
         cqc = lambda v, need: "<td class='nw'%s>%d of %d</td>" % (" style='color:#3fb950;font-weight:700'" if v >= need else "", min(v, need), need)
-        rows.append(((order.index(overall), -(st["avg"] or 0)), "<tr><td class='n nw'>%s</td><td class='n' style='color:%s'>%s</td><td>%s</td><td>%s</td>%s%s<td class='nw'>%s</td><td>%d</td><td>%d</td><td class='n' style='color:%s'>%s</td></tr>" % (
+        rows.append(((order.index(overall), -(st["avg"] or 0)), "<tr><td class='n nw'>%s</td><td class='n' style='color:%s'>%s</td><td>%s</td><td>%s</td>%s%s<td class='nw'>%s</td><td>%d</td><td>%d</td><td class='n' style='color:%s'>%s</td><td class='nw'>%s</td></tr>" % (
             link(cs), RATING[overall], overall, f(st["avg"], "%.1f"), f(st["boarding"], "%.0f%%"), cqc(d, cfg["day"]), cqc(n, cfg["night"]),
-            plist[-1]["t"].strftime("%d %b %Y"), ago, n30, col, status)))
+            plist[-1]["t"].strftime("%d %b %Y"), ago, n30, col, status,
+            ("<a href='pilots/%s.html#summary'>Summary</a> &middot; <a href='pilots/%s/report.html'>Full report</a>" % (slug(cs), slug(cs))) if cs in built else "<span class='mu'>-</span>")))
     none = [label for cs, label, _, _ in roster if cs not in grp]
     readiness = """<div class="tiles" style="margin-top:0">%s</div>
-<div class="tw" style="margin-top:14px"><table><tr><th>Pilot</th><th>Rating</th><th>Grade avg</th><th>Boarding</th><th>CQ day</th><th>CQ night</th><th>Last pass</th><th>Days since</th><th>Passes, past %d days</th><th>Currency</th></tr>%s</table></div>
+<div class="tw" style="margin-top:14px"><table><tr><th>Pilot</th><th>Rating</th><th>Grade avg</th><th>Boarding</th><th>CQ day</th><th>CQ night</th><th>Last pass</th><th>Days since</th><th>Passes, past %d days</th><th>Currency</th><th>Reports</th></tr>%s</table></div>
 <p class="m">Rating is the lowest of: grade average of the last 10 passes, boarding rate and cut share over every pass. Grade avg here is all passes. Currency: Current is a pass in the past 14 days, Quiet 15 to 30 days, Lapsed more than 30. CQ counts traps since %s.</p>
 <p class="m"><b>On the roster with no pass on record:</b> %s.</p>""" % (
         "".join([tile(len(grp), "Pilots with passes"), tile(cur["Current"], "Current", "pass in the past 14 days"), tile(cur["Quiet"], "Quiet", "15 to 30 days"),
@@ -702,12 +704,48 @@ def build_squadron(ctx, built, out, days):
         esc(", ".join(quiet)) or "none", "".join(c3) or "<tr><td colspan='11' class='mu'>No Case III check-ins on record.</td></tr>", "".join(lrow), len(recs),
         xrow or "<tr><td colspan='4' class='mu'>None.</td></tr>", len(miss))
 
-    tabs = [("readiness", "Readiness", readiness), ("trend", "Trend", trendsec), ("faults", "Common faults", faults), ("sessions", "Sessions (%d)" % len(sess), sessions), ("marshal", "Marshal (%d)" % len(recs), marshalsec),
+    tabs = [("trend", "Trend", trendsec), ("faults", "Common faults", faults), ("sessions", "Sessions (%d)" % len(sess), sessions), ("marshal", "Marshal (%d)" % len(recs), marshalsec),
             ("leaders", "Leaderboards", leaders), ("participation", "Participation", part), ("daynight", "Day against night", daynight)]
     body = "<h1>Squadron reports</h1><div class='sub'>%d pilots &middot; %d passes on record since %s &middot; last pass %s</div><nav class='tabs'>%s</nav>%s" % (
         len(grp), len(every), every[0]["t"].strftime("%d %b %Y"), when(every[-1]["t"]),
         "".join("<a href='#%s'%s>%s</a>" % (k, LSO if k in LSO_TABS else "", esc(t)) for k, t, _ in tabs), "".join("<section id='%s'%s>%s</section>" % (k, LSO if k in LSO_TABS else "", b) for k, _, b in tabs))
     open(os.path.join(out, "squadron.html"), "w", encoding="utf-8").write(shell("Squadron reports - VMFA-225 Pilot Records", "<a href='index.html'>Greenie board</a> &rsaquo; Squadron reports", body, ""))
+    return readiness   # shown on the command page (build_command), not here
+
+
+# The status page's switch table: live from /api/switch (pilot-site/functions/_middleware.js). On the local preview
+# there is no such address, so the section simply stays hidden.
+SWITCH_HTML = """<div id="swoff" class="m">The switch table is live on the website only; it is not part of the local preview.</div>
+<div id="sw" style="display:none"><div id="swnote" class="m"></div><div class="tw"><table id="swt"></table></div>
+<h2>Switch log</h2><div class="tw"><table id="swl"></table></div>
+<p class="m">A switch stops every controller on that server and starts the other region's; it takes a minute or two. The dev box carries it out, so it must be running. If squadron pilots are flying on that server you are asked to confirm a second time.</p></div>"""
+
+SWITCH_JS = """
+(function(){var E=function(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
+var cap=function(s){return s.charAt(0).toUpperCase()+s.slice(1)},T=function(t){return new Date(t*1000).toLocaleString([], {day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})};
+function post(path,body){return fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json().then(function(j){j.http=r.status;return j})})}
+function draw(d){document.getElementById('sw').style.display='';document.getElementById('swoff').style.display='none';var st=d.state||{rigs:{}},q=d.queue||[];
+document.getElementById('swnote').innerHTML=d.fresh?'Live from the dev box, as of '+T(st.at)+'.':'<b class="bad">The dev box has not reported for over 10 minutes. Switching is off until it does.</b>';
+var h='<tr><th>Server</th><th>Running now</th><th>Squadron pilots flying</th><th>Switch to</th><th></th></tr>';
+Object.keys(st.rigs).sort().forEach(function(k){var r=st.rigs[k],p=q.filter(function(x){return x.rig===k})[0];
+var cur=(r.current||[]).map(cap).join(', ')||'nothing';var opts=(r.regions||[]).filter(function(x){return !(r.current.length===1&&r.current[0]===x)}).map(function(x){return '<option value="'+x+'">'+cap(x)+'</option>'}).join('');
+h+='<tr><td class="n">'+E(r.label)+'</td><td>'+(r.online?E(cur)+' <span class="mu">('+r.running+' roles)</span>':'<span class="bad">offline</span>')+'</td><td>'+((r.flying||[]).length?'<b class="bad">'+E(r.flying.join(', '))+'</b>':'<span class="mu">none</span>')+'</td>';
+if(p)h+='<td colspan="2">'+(p.status==='queued'?'Waiting for the dev box':'<b>Switching now</b>')+' to '+E(cap(p.region))+', asked by '+E(p.by)+(p.status==='queued'?' &nbsp;<a href="#" data-cancel="'+p.id+'">cancel</a>':'')+'</td></tr>';
+else if(!d.fresh||!r.online||!opts)h+='<td colspan="2" class="mu">not available</td></tr>';
+else h+='<td><select id="sel-'+k+'">'+opts+'</select></td><td><a class="btn" href="#" data-rig="'+k+'">Switch</a></td></tr>';});
+document.getElementById('swt').innerHTML=h;
+var l='<tr><th>Asked</th><th>By</th><th>Server</th><th>From</th><th>To</th><th>Result</th></tr>';(d.log||[]).forEach(function(x){l+='<tr><td class="nw">'+T(x.at)+'</td><td>'+E(x.by)+'</td><td>'+E(x.label)+'</td><td>'+E((x.from||[]).map(cap).join(', ')||'-')+'</td><td>'+E(cap(x.region))+'</td><td>'+(x.status==='done'?'<b style="color:#3fb950">Done</b> ':'<b class="bad">Failed</b> ')+E(x.message)+'</td></tr>'});
+document.getElementById('swl').innerHTML=(d.log||[]).length?l:'<tr><td class="mu">No switches yet.</td></tr>';
+window._sw=d;clearTimeout(window._swt);window._swt=setTimeout(load,q.length?10000:60000)}
+function load(){fetch('/api/switch').then(function(r){return r.ok?r.json():null}).then(function(d){if(d)draw(d)}).catch(function(){})}
+document.addEventListener('click',function(e){var a=e.target.closest('a[data-rig],a[data-cancel]');if(!a)return;e.preventDefault();
+if(a.dataset.cancel){post('/api/switch/cancel',{id:a.dataset.cancel}).then(function(j){if(j.error)alert(j.error);load()});return}
+var k=a.dataset.rig,r=window._sw.state.rigs[k],to=document.getElementById('sel-'+k).value;
+if(!confirm('Switch '+r.label+' to '+cap(to)+'?\\n\\nEvery controller on that server stops and the '+cap(to)+' controllers start. It takes a minute or two.'))return;
+post('/api/switch',{rig:k,region:to}).then(function(j){if(j.needConfirm){if(confirm('PILOTS ARE FLYING on '+r.label+': '+j.flying.join(', ')+'.\\n\\nThey will lose every controller mid-flight. Switch anyway?'))return post('/api/switch',{rig:k,region:to,confirm:true});return {}}return j})
+.then(function(j){if(j&&j.error)alert(j.error);load()})});
+load()})();
+"""
 
 LAUNCHER = "http://127.0.0.1:7000"   # the dev box's own Readback launcher; it already gathers every rig
 
@@ -719,23 +757,31 @@ def _get(path, timeout=40):
         return json.loads(r.read().decode("utf-8", "replace"))
 
 
-def build_status(out):
-    """status.html: a read-only snapshot of the Readback fleet for command (operator 2026-12-17: "build the status
+def build_command(out, readiness):
+    """command.html, command only (operator 2026-12-17: "put the command only reports and readback under a command only
+    tab"): pilot readiness with each pilot's reports, the Readback fleet, and the region switch.
+    The fleet tab is a read-only snapshot of the Readback fleet for command (operator 2026-12-17: "build the status
     page, command only"). A copy of what the launcher's fleet page knows, taken when the site is built; nothing on the
     LAN is reachable from the page and it has no controls. No addresses, process ids or clock readings are written, so
     the page only changes (and is only uploaded again) when the fleet's state does."""
     dot = lambda ok, lab, note="": '<span class="st"><i style="background:%s"></i>%s%s</span>' % (
         "#3fb950" if ok is True else "#8b949e" if ok is None else "#f85149", esc(lab), (" <span class='mu'>%s</span>" % esc(note)) if note else "")
+    def write(status):
+        tabs = [("readiness", "Pilot readiness and reports", readiness), ("status", "Readback servers", status), ("switch", "Switch ATC region", SWITCH_HTML)]
+        body = "<h1>Command</h1><div class='sub'>Command only &middot; pilots do not see this page or its link</div><nav class='tabs'>%s</nav>%s<script>%s</script>" % (
+            "".join("<a href='#%s'>%s</a>" % (k, esc(t)) for k, t, _ in tabs), "".join("<section id='%s'>%s</section>" % (k, b) for k, _, b in tabs), SWITCH_JS)
+        open(os.path.join(out, "command.html"), "w", encoding="utf-8").write(shell("Command - VMFA-225 Pilot Records", "<a href='index.html'>Greenie board</a> &rsaquo; Command", body, ""))
+        if os.path.exists(os.path.join(out, "status.html")):
+            os.remove(os.path.join(out, "status.html"))   # the first version's page
     try:
         fleet = _get("/api/fleet")
     except Exception as e:  # the launcher is down: say so, plainly
-        body = "<h1>Server status</h1><div class='panel' style='border-color:#f85149;margin-top:14px'><b style='color:#f85149'>The Readback launcher on the dev box did not answer.</b><div class='m'>%s</div></div>" % esc(str(e)[:200])
-        open(os.path.join(out, "status.html"), "w", encoding="utf-8").write(shell("Server status - VMFA-225 Pilot Records", "<a href='index.html'>Greenie board</a> &rsaquo; Server status", body, "", script=False))
-        return
+        return write("<div class='panel' style='border-color:#f85149'><b style='color:#f85149'>The Readback launcher on the dev box did not answer.</b><div class='m'>%s</div></div>" % esc(str(e)[:200]))
     try:
         el = _get("/api/elevenlabs-fleet")
     except Exception:
         el = None
+    fleet = [r for r in fleet if not r.get("self")]   # the dev box itself runs no ATC (operator 2026-12-17: "remove host box")
     known = [(cs, label.split("|")[-1].strip().lower()) for cs, label, _, _ in gp.roster()]
     cards, up, running, flying_all, alerts_all = [], 0, 0, [], 0
     for r in fleet:
@@ -784,11 +830,10 @@ def build_status(out):
             format(el.get("credits", 0), ","), format(el.get("quota", 0), ","), pct, lvl, esc((el.get("level") or "").upper()), min(100, round(pct)), lvl,
             esc((el.get("periodEnd") or "")[:10]), format(el.get("projected", 0), ","),
             esc(", ".join("%s %s" % (x.get("label"), format(x.get("credits", 0), ",")) for x in el.get("rigs") or [] if x.get("credits"))) or "none")
-    body = """<h1>Server status</h1><div class="sub">Command only &middot; read-only copy of the Readback fleet page &middot; checked every 15 minutes, uploaded again only when something has changed</div>
+    write("""<div class="sub" style="margin-top:0">Read-only copy of the Readback fleet page &middot; checked every 15 minutes, uploaded again only when something has changed</div>
 <div class="tiles">%s</div><div class="rigs">%s</div>%s
-<p class="m">Squadron pilots are aircraft whose callsign matches the roster. This page cannot start, stop or update anything; that is done on the Readback dashboard on the LAN.</p>""" % (
-        "".join('<div class="tile"><b>%s</b><span>%s</span></div>' % (v, esc(k)) for v, k in tiles), "".join(cards), elhtml)
-    open(os.path.join(out, "status.html"), "w", encoding="utf-8").write(shell("Server status - VMFA-225 Pilot Records", "<a href='index.html'>Greenie board</a> &rsaquo; Server status", body, "", script=False))
+<p class="m">Squadron pilots are aircraft whose callsign matches the roster. Updates and single roles are done on the Readback dashboard on the LAN.</p>""" % (
+        "".join('<div class="tile"><b>%s</b><span>%s</span></div>' % (v, esc(k)) for v, k in tiles), "".join(cards), elhtml))
 
 
 def build_index(ctx, built, out):
@@ -800,7 +845,7 @@ def build_index(ctx, built, out):
             ("<a href='pilots/%s.html'>%s</a>" % (slug(cs), esc(names.get(cs, cs)))) if cs in built else esc(names.get(cs, cs)),
             "%.2f" % st["avg"] if st["avg"] is not None else "-", st["n"], "".join(plink(p, cs, "") for p in reversed(plist[-15:])))))
     legend = "".join('<span class="sq" style="background:%s"></span> %s &nbsp; ' % (gp.COLOURS[k][0], esc(gp.COLOURS[k][2])) for k in ("_OK_", "OK", "(OK)", "---", "C", "B", "WO", "WOFD"))
-    body = """<h1>Greenie board</h1><div class="sub">Newest pass on the left, the last 15 for each pilot. Click a square for that pass's card and profile (squares from the old board have none). A name in blue has a pilot page. <a href="squadron.html">Squadron reports</a> has readiness, trends, common faults, sessions and leaderboards.</div>
+    body = """<h1>Greenie board</h1><div class="sub">Newest pass on the left, the last 15 for each pilot. Click a square for that pass's card and profile (squares from the old board have none). A name in blue has a pilot page. <a href="squadron.html">Squadron reports</a> has trends, common faults, sessions and leaderboards.</div>
 <div class="tw" style="margin-top:12px"><table class="board"><tr><th>Pilot</th><th>Average</th><th>Passes</th><th>Passes, newest first</th></tr>%s</table></div>
 <div class="leg">%s a number is the wire; a circle is Case III</div>""" % ("".join(r for _, r in sorted(rows, key=lambda x: -x[0])), legend)
     open(os.path.join(out, "index.html"), "w", encoding="utf-8").write(shell("VMFA-225 Pilot Records", "Squadron", body, "", script=False))
@@ -826,8 +871,7 @@ def main():
         args = sorted(grp)
     built = {cs for cs in (build_pilot(a, ctx, days, "--force" in sys.argv, out) for a in args) if cs}
     build_index(ctx, built, out)
-    build_squadron(ctx, built, out, days)
-    build_status(out)
+    build_command(out, build_squadron(ctx, built, out, days))
     print(os.path.join(out, "index.html"))
     return 0
 

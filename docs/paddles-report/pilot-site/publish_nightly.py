@@ -4,6 +4,7 @@ under pythonw; operator 2026-12-17 "add the nightly upload"). Same two steps as 
 kept in Reports\\_data\\pilot-site-publish.log; if the build fails, nothing is uploaded and yesterday's copy stays online.
 """
 import datetime as dt
+import glob
 import hashlib
 import os
 import re
@@ -41,6 +42,8 @@ def fingerprint():
             if name.endswith(".html"):
                 data = re.sub(rb"<footer>Built [^<]*?from", b"<footer>from", data)
             h.update(os.path.relpath(path, SITE).encode() + b"\0" + hashlib.sha256(data).digest())
+    for path in sorted(glob.glob(os.path.join(HERE, "functions", "*.js")) + [os.path.join(HERE, "wrangler.toml")]):
+        h.update(os.path.basename(path).encode() + b"\0" + hashlib.sha256(open(path, "rb").read()).digest())   # the sign-in service too
     return h.hexdigest()
 
 
