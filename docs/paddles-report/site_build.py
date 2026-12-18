@@ -30,6 +30,7 @@ import marshal_report as mr  # noqa: E402
 import pass_cards as pc  # noqa: E402
 import pilot_report as pr  # noqa: E402
 import pilot_stats as ps  # noqa: E402
+import training_recs as tr  # noqa: E402
 
 OUT = os.path.join(os.path.dirname(gp.REPORTS), "Pilot Site Preview")
 esc = pr.esc
@@ -46,7 +47,7 @@ def rating_cell(overall):
         return "<td class='n'><span style='background:#ffd633;color:#1a1a1a;padding:2px 7px;border-radius:4px;white-space:nowrap'>NEEDS QUAL</span></td>"
     return "<td class='n' style='color:%s'>%s</td>" % (RATING[overall], overall)
 
-CSS = """
+CSS = tr.CSS + """
 :root{--bg:#0d1117;--panel:#161b22;--line:#30363d;--soft:#21262d;--ink:#e6edf3;--mut:#8b949e;--acc:#58a6ff}
 *{box-sizing:border-box}html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:#c9d1d9;font:15px/1.45 "Segoe UI",Arial,Helvetica,sans-serif}
@@ -368,7 +369,12 @@ def build_pilot(want, ctx, days, force, out):
         len(pat), "".join("<th>%s<br>%s</th>" % (a, b) for _, _, _, _, a, b in pr.PAT_COLS), "".join(med),
         '<a class="btn" href="%sreport.html">Full report</a>' % img)
 
-    tabs = [("summary", "Summary report", summary), ("overview", "Overview", overview), ("traps", "Traps (%d)" % len(plist), traps), ("pattern", "Pattern", pattern),
+    # ---- training recommendations (operator 2026-12-18): pilots see them too. Kept for the command roll-up.
+    recs_t = tr.recommend(plist, now, mrecent, mcount, cfg)
+    ctx.setdefault("training", {})[cs] = recs_t
+    training = tr.tab_html(recs_t)
+
+    tabs = [("summary", "Summary report", summary), ("overview", "Overview", overview), ("training", "Training", training), ("traps", "Traps (%d)" % len(plist), traps), ("pattern", "Pattern", pattern),
             ("marshal", "Marshal (%d)" % len(recs), marshal), ("field", "Field landings (%d)" % len(landings), field), ("report", "Report", report)]
     body = "<h1>%s</h1><div class='sub'>F/A-18C &middot; %d passes on record since %s &middot; last pass %s</div><nav class='tabs'>%s</nav>%s" % (
         esc(label), len(plist), plist[0]["t"].strftime("%d %b %Y"), when(plist[-1]["t"]),
@@ -765,7 +771,28 @@ def _get(path, timeout=40):
         return json.loads(r.read().decode("utf-8", "replace"))
 
 
-def build_command(out, readiness):
+def training_rollup(ctx, built):
+    """Command's view of the training recommendations: each focus area and who it is flagged for, then each pilot's top items."""
+    names = {cs: label for cs, label, _, _ in gp.roster()}
+    who = lambda cs: ("<a href='pilots/%s.html#training'>%s</a>" % (slug(cs), esc(names.get(cs, cs).split("|")[-1].strip()))) if cs in built else esc(cs)
+    areas, titles = collections.defaultdict(list), {}
+    for cs, items in ctx.get("training", {}).items():
+        for i, it in enumerate(items):
+            key = it["key"]
+            areas[key].append((i >= tr.SHOW, cs))
+            titles.setdefault(key, it["title"].split(",")[0])
+    arow = "".join("<tr><td class='n'>%s</td><td>%d</td><td>%s</td></tr>" % (
+        esc(titles[k]), len(v), ", ".join(who(cs) + (" <span class='mu'>(also noted)</span>" if later else "") for later, cs in sorted(v, key=lambda x: (x[0], names.get(x[1], x[1])))))
+        for k, v in sorted(areas.items(), key=lambda kv: -len(kv[1])))
+    prow = "".join("<tr><td class='n nw'>%s</td><td>%s</td></tr>" % (who(cs), " &middot; ".join(esc(it["title"]) for it in items[:tr.SHOW]) or "<span class='mu'>nothing flagged</span>")
+                   for cs, items in sorted(ctx.get("training", {}).items(), key=lambda kv: names.get(kv[0], kv[0])))
+    return """<p class="m" style="margin-top:0">From each pilot's Training tab (pilots see their own). Fixed rules over the last %d graded passes and %d Case I patterns; suggestions only, the LSO decides.</p>
+<h2>Focus areas across the squadron</h2><div class="tw"><table><tr><th>Focus area</th><th>Pilots</th><th>Who</th></tr>%s</table></div>
+<h2>Each pilot's top %d</h2><div class="tw"><table><tr><th>Pilot</th><th>Focus areas, most important first</th></tr>%s</table></div>""" % (
+        tr.WINDOW, tr.PAT_WINDOW, arow or "<tr><td colspan='3' class='mu'>Nothing flagged.</td></tr>", tr.SHOW, prow)
+
+
+def build_command(out, readiness, training=""):
     """command.html, command only (operator 2026-12-17: "put the command only reports and readback under a command only
     tab"): pilot readiness with each pilot's reports, the Readback fleet, and the region switch.
     The fleet tab is a read-only snapshot of the Readback fleet for command (operator 2026-12-17: "build the status
@@ -775,7 +802,7 @@ def build_command(out, readiness):
     dot = lambda ok, lab, note="": '<span class="st"><i style="background:%s"></i>%s%s</span>' % (
         "#3fb950" if ok is True else "#8b949e" if ok is None else "#f85149", esc(lab), (" <span class='mu'>%s</span>" % esc(note)) if note else "")
     def write(status):
-        tabs = [("readiness", "Pilot readiness and reports", readiness), ("status", "Readback servers", status), ("switch", "Switch ATC region", SWITCH_HTML)]
+        tabs = [("readiness", "Pilot readiness and reports", readiness), ("training", "Training focus", training), ("status", "Readback servers", status), ("switch", "Switch ATC region", SWITCH_HTML)]
         body = "<h1>Command</h1><div class='sub'>Command only &middot; pilots do not see this page or its link</div><nav class='tabs'>%s</nav>%s<script>%s</script>" % (
             "".join("<a href='#%s'>%s</a>" % (k, esc(t)) for k, t, _ in tabs), "".join("<section id='%s'>%s</section>" % (k, b) for k, _, b in tabs), SWITCH_JS)
         open(os.path.join(out, "command.html"), "w", encoding="utf-8").write(shell("Command - VMFA-225 Pilot Records", "<a href='index.html'>Greenie board</a> &rsaquo; Command", body, ""))
@@ -879,7 +906,7 @@ def main():
         args = sorted(grp)
     built = {cs for cs in (build_pilot(a, ctx, days, "--force" in sys.argv, out) for a in args) if cs}
     build_index(ctx, built, out)
-    build_command(out, build_squadron(ctx, built, out, days))
+    build_command(out, build_squadron(ctx, built, out, days), training_rollup(ctx, built))
     print(os.path.join(out, "index.html"))
     return 0
 
