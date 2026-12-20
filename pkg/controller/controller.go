@@ -15,6 +15,7 @@ import (
 	"github.com/vsfg7/atc/pkg/airfield"
 	"github.com/vsfg7/atc/pkg/composer"
 	"github.com/vsfg7/atc/pkg/state"
+	"github.com/vsfg7/atc/pkg/sun"
 	"github.com/paulmach/orb"
 	"github.com/rs/zerolog/log"
 )
@@ -213,6 +214,11 @@ type ATCController struct {
 	// Zero until the first Tacview tick lands. Stored via atomic.Value so reads on
 	// the dashboard hot path don't contend with the Tacview writer.
 	missionTime atomic.Value // time.Time
+
+	// sunAtCarrier makes IsNight use the carrier's Tacview position instead of
+	// the role's airfield (Marshal/Deckboss/Paddles: on Kola the carrier sits
+	// 200 nm north of Bodo, which shifts sunset by hours in winter).
+	sunAtCarrier atomic.Bool
 
 	// goAroundLastTx debounces go-around transmissions per callsign.
 	goAroundMu     sync.Mutex
@@ -2948,19 +2954,44 @@ func (c *ATCController) GetVisibilityNm() float64 {
 }
 
 // MissionLocalTZOffsetMinutes is the UTC offset Tacview publishes for the
-// PG/UAE theatre (UTC+3:30). Shared by Marshal Case logic and the dashboard
-// so both compute night identically from mission time.
+// PG/UAE theatre (UTC+3:30). Only the dashboard's "mission local" clock text
+// still uses it; night comes from the sun (see IsNight).
 const MissionLocalTZOffsetMinutes = 3*60 + 30
 
-// IsNight returns whether the current mission time is in the night window
-// (local hour < 6 or >= 18). Falls back to the persisted state.IsNight flag
-// when Tacview hasn't synced a mission time yet (typically the --static-night
-// path).
+// SetSunAtCarrier makes IsNight judge day/night at the carrier's position
+// (when Tacview has one) rather than at the role's airfield.
+func (c *ATCController) SetSunAtCarrier(on bool) { c.sunAtCarrier.Store(on) }
+
+// sunPosition is where IsNight looks at the sun: the carrier for carrier
+// roles when Tacview shows one, else the airfield centre.
+func (c *ATCController) sunPosition() (lat, lon float64, ok bool) {
+	if c.sunAtCarrier.Load() {
+		if lon, lat, found := c.GetCarrierPosition(); found {
+			return lat, lon, true
+		}
+	}
+	if c.airfieldState == nil || c.airfieldState.Airfield == nil {
+		return 0, 0, false
+	}
+	ctr := c.airfieldState.Airfield.Center
+	if ctr[0] == 0 && ctr[1] == 0 {
+		return 0, 0, false
+	}
+	return ctr[1], ctr[0], true
+}
+
+// IsNight reports night from the sun at the mission time: from 30 minutes
+// after sunset to 30 minutes before sunrise (the Case III rule), at the
+// carrier or the airfield. Tacview's mission time is UTC (checked on Kola
+// 2026-12-20: a 21:30 local start reads 18:30Z). Before 2026-12-20 this was a
+// fixed 18:00-06:00 window at the Gulf's UTC offset, which called Case One in
+// the dark on Kola in winter. Falls back to the persisted state.IsNight flag
+// (--static-night) when Tacview hasn't synced a mission time yet.
 func (c *ATCController) IsNight() bool {
 	if mt, ok := c.GetMissionTime(); ok {
-		local := mt.UTC().Add(time.Duration(MissionLocalTZOffsetMinutes) * time.Minute)
-		hr := local.Hour()
-		return hr < 6 || hr >= 18
+		if lat, lon, ok := c.sunPosition(); ok {
+			return sun.IsNight(mt, lat, lon)
+		}
 	}
 	return c.airfieldState.GetIsNight()
 }

@@ -474,9 +474,9 @@ func parseAndUpdateATISReal(text string, atcCtrl *controller.ATCController) {
 		}
 	}
 
-	// Night check — parse time from ATIS "zero three hours zulu" style
-	// Simple approach: use system time (UTC) and field lat for sunrise/sunset
-	isNight := isNightTime(time.Now().UTC())
+	// Night from the sun at the mission time (Tacview); --static-night until
+	// Tacview syncs. The server's own clock has nothing to do with DCS time.
+	isNight := atcCtrl.IsNight()
 
 	log.Info().
 		Float64("ceilingFt", ceilingFt).
@@ -485,15 +485,6 @@ func parseAndUpdateATISReal(text string, atcCtrl *controller.ATCController) {
 		Msg("ATIS parsed — updating flight conditions")
 
 	atcCtrl.UpdateFlightConditions(ceilingFt, visNm, isNight)
-}
-
-// isNightTime returns true if the given UTC time is between 30min after sunset
-// and 30min before sunrise for the Persian Gulf (approx 25°N).
-func isNightTime(t time.Time) bool {
-	// Simplified: night is 1800-0600 UTC in the Persian Gulf (UTC+4 local)
-	// Sunrise ~0200 UTC, Sunset ~1400 UTC year-round approximation
-	hour := t.Hour()
-	return hour >= 14 || hour < 2
 }
 
 // ── Command Channel ───────────────────────────────────────────────────────────

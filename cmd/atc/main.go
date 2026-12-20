@@ -610,6 +610,9 @@ func run(cmd *cobra.Command, args []string) error {
 
 	// ── ATC controller ────────────────────────────────────────────────────────
 	atcCtrl := controller.NewATCController(callsign, af)
+	if mode == "marshal-only" || mode == "lso-only" || mode == "deckboss" {
+		atcCtrl.SetSunAtCarrier(true) // day/night at the ship, not the home field
+	}
 	if !flagRunwayRotation {
 		atcCtrl.DisableRunwayRotation()
 		if flagRunwayCalmKts > 0 {

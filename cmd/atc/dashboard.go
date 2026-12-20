@@ -228,12 +228,12 @@ func (ds *dashboardServer) handleStatus(w http.ResponseWriter, r *http.Request) 
 	// --static-night flag (carried on s.IsNight) when Tacview hasn't synced yet.
 	// Operator setting: Tacview is configured to publish UTC+3:30, so the
 	// mission wall clock is the reported value plus 3 hours 30 minutes.
+	// Night itself comes from the sun at the field/carrier (atcCtrl.IsNight).
 	const tzOffsetMinutes = 3*60 + 30
-	isNight := s.IsNight
+	isNight := ds.atcCtrl.IsNight()
 	var missionTimeISO, missionTimeLocal string
 	if mt, ok := ds.atcCtrl.GetMissionTime(); ok {
 		local := mt.UTC().Add(time.Duration(tzOffsetMinutes) * time.Minute)
-		isNight = local.Hour() < 6 || local.Hour() >= 18
 		missionTimeISO = mt.UTC().Format(time.RFC3339)
 		missionTimeLocal = local.Format("15:04")
 	}
