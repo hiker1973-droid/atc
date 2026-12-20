@@ -2953,11 +2953,6 @@ func (c *ATCController) GetVisibilityNm() float64 {
 	return c.airfieldState.GetVisibilityNm()
 }
 
-// MissionLocalTZOffsetMinutes is the UTC offset Tacview publishes for the
-// PG/UAE theatre (UTC+3:30). Only the dashboard's "mission local" clock text
-// still uses it; night comes from the sun (see IsNight).
-const MissionLocalTZOffsetMinutes = 3*60 + 30
-
 // SetSunAtCarrier makes IsNight judge day/night at the carrier's position
 // (when Tacview has one) rather than at the role's airfield.
 func (c *ATCController) SetSunAtCarrier(on bool) { c.sunAtCarrier.Store(on) }

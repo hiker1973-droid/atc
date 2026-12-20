@@ -1,6 +1,9 @@
 package airfield
 
-import "strings"
+import (
+	"strings"
+	"time"
+)
 
 // TheatreKey is the canonical name for a map name, the same keys the
 // launcher uses for its regions: caucasus, germany, iraq, syria, kola, pg.
@@ -19,6 +22,24 @@ func TheatreKey(name string) string {
 		return "kola"
 	}
 	return "pg"
+}
+
+// MissionUTCOffset is the fixed offset DCS uses between a theatre's
+// in-mission local clock and the UTC Tacview publishes as mission time.
+// Measured on the live rigs 2026-12-20 (mission start_time + elapsed against
+// Tacview's time): Kola +3:00, Caucasus +4:00. Syria/Iraq +3 and Germany +1
+// are DCS's standard map offsets, not yet checked on a rig. PG keeps the
+// +3:30 the dashboard has always used (operator's Tacview setting, unchecked).
+func MissionUTCOffset(theatre string) time.Duration {
+	switch theatre {
+	case "kola", "syria", "iraq":
+		return 3 * time.Hour
+	case "caucasus":
+		return 4 * time.Hour
+	case "germany":
+		return 1 * time.Hour
+	}
+	return 3*time.Hour + 30*time.Minute
 }
 
 // TheatreOfICAO is the theatre whose tower list holds a field; Marshal,

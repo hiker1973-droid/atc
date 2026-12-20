@@ -223,17 +223,14 @@ func (ds *dashboardServer) handleStatus(w http.ResponseWriter, r *http.Request) 
 	ceil, altim := ds.atcCtrl.GetWeatherState()
 	s := ds.atcCtrl.GetAirfieldStateSnapshot()
 
-	// Prefer mission time from Tacview for the night flag — real-world server
-	// UTC has no relationship to DCS mission time. Fall back to the
-	// --static-night flag (carried on s.IsNight) when Tacview hasn't synced yet.
-	// Operator setting: Tacview is configured to publish UTC+3:30, so the
-	// mission wall clock is the reported value plus 3 hours 30 minutes.
-	// Night itself comes from the sun at the field/carrier (atcCtrl.IsNight).
-	const tzOffsetMinutes = 3*60 + 30
+	// Night comes from the sun at the field/carrier (atcCtrl.IsNight), falling
+	// back to --static-night until Tacview syncs. Tacview's mission time is
+	// UTC; the in-mission local clock is that plus the theatre's DCS offset
+	// (a fixed Gulf +3:30 until 2026-12-20 put Kola and Caucasus 30 min out).
 	isNight := ds.atcCtrl.IsNight()
 	var missionTimeISO, missionTimeLocal string
 	if mt, ok := ds.atcCtrl.GetMissionTime(); ok {
-		local := mt.UTC().Add(time.Duration(tzOffsetMinutes) * time.Minute)
+		local := mt.UTC().Add(airfield.MissionUTCOffset(airfield.TheatreOfICAO(ds.af.ICAO)))
 		missionTimeISO = mt.UTC().Format(time.RFC3339)
 		missionTimeLocal = local.Format("15:04")
 	}
