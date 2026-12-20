@@ -124,7 +124,7 @@ func TestWilburCase3Calls(t *testing.T) {
 	// "three-mile initial" on Paddles: a check-in, told to call the ball.
 	f := newLSOFeed(lso.NimitzParams(), func(lso.Call) {})
 	// Case I: the initial starts the overhead; the ball comes after the abeam (operator 2026-11-29).
-	if cs, resp := f.heard("Raider 319, three-mile initial."); cs != "Raider 319" || resp != "Raider 319, Paddles, roger, call the break." {
+	if cs, resp := f.heard("Raider 319, three-mile initial."); cs != "Raider 319" || resp != "Raider 319, Paddles, roger." {
 		t.Errorf("case I three-mile initial: %q %q", cs, resp)
 	}
 	f.tr.Case = func() int { return 3 }

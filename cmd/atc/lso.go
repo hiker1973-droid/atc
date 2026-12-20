@@ -459,9 +459,10 @@ var lsoCheckInRe = regexp.MustCompile(`(?i)\b(?:(?:three|3)[\s-]*miles?(?:\s+ini
 var lsoInitialRe = regexp.MustCompile(`(?i)\binitial\b`)
 
 // lsoInitialReply is Paddles' answer to a Case I/II "3 mile initial": the
-// sequence is initial, break, abeam, then the groove call.
+// sequence is initial, break, abeam, then the groove call. Paddles only
+// acknowledges: it no longer tells the pilot to call the break (operator 2026-12-20).
 func lsoInitialReply(cs string) string {
-	return cs + ", Paddles, roger, call the break."
+	return cs + ", Paddles, roger."
 }
 
 // lsoCheckInReply is Paddles' answer to a Case III check-in.

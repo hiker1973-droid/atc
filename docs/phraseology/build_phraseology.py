@@ -186,7 +186,7 @@ MARSHAL = [
 # Paddles (cmd/atc/lso.go heard, pkg/lso): test kinds in docs_test.go lsoDocKind.
 PADDLES = [
     ("Radio check", "radio check", "Loud and clear", "radio_check"),
-    ("Initial (Case I/II)", "three-mile initial", "Roger, call the break (the ball call comes after the abeam)", "initial"),
+    ("Initial (Case I/II)", "three-mile initial", "Roger (the ball call comes after the abeam)", "initial"),
     ("In the break", "in the break", "Roger, call abeam", "break"),
     ("Case III check-in", "three miles", "Paddles contact, call the ball at three-quarters of a mile", "check_in"),
     ("Abeam (the 180)", "abeam", "Paddles contact, you've got 22 knots down the angle, 4 from starboard (wind over the deck)", "abeam"),

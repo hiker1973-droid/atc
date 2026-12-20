@@ -77,7 +77,7 @@ S.append(section("1. Marshal (306.300): get handed to Paddles",
 S.append(section("2. Paddles (128.300): initial, break, abeam (the 180)",
     table(["Pilot", "Paddles"], [
         ["Case I / II: \"<b>302, three mile initial</b>\"",
-         "\"<b>302, Paddles, roger, call the break.</b>\" (no ball call yet)"],
+         "\"<b>302, Paddles, roger.</b>\" (no ball call yet)"],
         ["\"<b>302, in the break</b>\" (over the ship)", "\"<b>302, Paddles, roger, call abeam.</b>\""],
         ["\"<b>302 abeam</b>\" (or \"Paddles, Raider 302, abeam\")",
          "\"<b>302, Paddles contact, you've got 22 knots down the angle, 4 from starboard.</b>\" (wind over the deck)"],

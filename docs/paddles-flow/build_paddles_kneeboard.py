@@ -70,7 +70,7 @@ def page(gap=0):
     ])
     p.step("1", P["teal"], "3 MILES ASTERN, 800 ft ON BRC: INITIAL", [
         ("SAY", "302, three mile initial"),
-        ("HEAR", "302, Paddles, roger, call the break."),
+        ("HEAR", "302, Paddles, roger."),
     ], [("No ball call yet.", "The groove call comes after your break and downwind.")])
     p.step("2", P["teal"], "OVER THE SHIP: THE BREAK", [
         ("SAY", "302, in the break"),

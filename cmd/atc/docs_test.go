@@ -279,7 +279,7 @@ func lsoDocKind(f *lsoFeed, said *[]lso.Call, say string) string {
 		return "abeam"
 	case strings.Contains(resp, "call abeam"):
 		return "break"
-	case strings.Contains(resp, "call the break"):
+	case strings.HasSuffix(resp, ", Paddles, roger."):
 		return "initial"
 	case strings.Contains(resp, "loud and clear"):
 		return "radio_check"
