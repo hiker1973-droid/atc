@@ -165,6 +165,7 @@ def load_passes(end):
                            "case3": r[5].upper() in ("III", "3"), "comments": r[6], "manual": True})
     # LSO corrections: readback-grade-overrides.csv (date, callsign, wire, grade, note[, new wire[, time HH:MM]]).
     # A new wire on a bolter / wave-off makes it a trap; the time picks one pass out of several that day.
+    # Grade REMOVE drops the pass altogether (operator 2026-12-20: "pull Wilbur's last two passes").
     if os.path.exists(OVERRIDES_FILE):
         for r in csv.reader(open(OVERRIDES_FILE, encoding="utf-8-sig", newline="")):
             r = [x.strip() for x in r] + ["", "", "", "", ""]
@@ -174,6 +175,9 @@ def load_passes(end):
                 if (p["t"].date().isoformat() == r[0] and p["callsign"].lower() == r[1].lower()
                         and str(p.get("wire") or "") == r[2]
                         and (not r[6] or p["t"].strftime("%H:%M") == r[6])):
+                    if r[3].upper() == "REMOVE":  # grade REMOVE takes the pass off the board, cards and site
+                        p["removed"] = True
+                        continue
                     p["grade"] = r[3]
                     if r[5].isdigit():  # optional 6th column: the wire DCS gave, when ours was an estimate
                         p["wire"] = int(r[5])
@@ -188,7 +192,7 @@ def load_passes(end):
                 if p["t"].date().isoformat() == r[0] and p["callsign"].lower() == r[1].lower():
                     p["case"] = r[2].upper()
                     p["case3"] = p["case"] in ("III", "3")
-    return passes
+    return [p for p in passes if not p.get("removed")]
 
 
 def square(p):
