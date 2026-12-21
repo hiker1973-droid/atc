@@ -112,6 +112,10 @@ func deckbossLoop(ctx context.Context, srsAddr string, freqMHz float64, apiKey, 
 		deckVoice = "shimmer"
 	}
 	comp := composer.NewATCComposer(deckCallsign)
+	// The departure case for the cat clearance (operator 2026-12-20): the same
+	// source Paddles uses, the Marshal's dashboard, else a tower's weather.
+	caseSrc := &lsoCaseSource{marshal: flagLSOMarshalDash, role: "Deckboss"}
+	go caseSrc.run(ctx)
 
 	transmit := func(text string) {
 		log.Info().Str("text", text).Msg("Deckboss TX")
@@ -148,7 +152,7 @@ func deckbossLoop(ctx context.Context, srsAddr string, freqMHz float64, apiKey, 
 					case <-time.After(txDelay):
 					}
 				}
-				transmit(fmt.Sprintf("%s, %s", next, comp.DeckbossCatClear(nextCat)))
+				transmit(fmt.Sprintf("%s, %s", next, comp.DeckbossCatClear(nextCat, caseSrc.get())))
 			}()
 		}
 		return freed
@@ -272,7 +276,7 @@ func deckbossLoop(ctx context.Context, srsAddr string, freqMHz float64, apiKey, 
 			transmit := func(s string) { transmit(s + sq) }
 			catNum := assignCatForCaller(callsign, deckPositionCheck, atcCtrl, deck)
 			if catNum > 0 {
-				transmit(comp.DeckbossCatAssignment(callsign, catNum))
+				transmit(comp.DeckbossCatAssignment(callsign, catNum, caseSrc.get()))
 			} else {
 				// §1b/§1c/§1d. The result codes decide which response the
 				// caller gets: a pilot re-checking in from the line hears

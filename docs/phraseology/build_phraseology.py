@@ -661,7 +661,7 @@ def build():
     d.table(("Intent", "Say something like", "What Happens"),
             table_rows("deckboss", DECKBOSS, "Deckboss"), (0.22, 0.4, 0.38))
     d.dialogue([("Pilot", "Deckboss, Raider 1-1, request taxi."),
-                ("Deck", "Raider 1-1, Deckboss, cleared to cat two."),
+                ("Deck", "Raider 1-1, Deckboss, cleared to cat two, case one departure."),
                 ("Pilot", "Deckboss, Raider 1-1, ready cat two."),
                 ("Deck", "Raider 1-1, Deckboss, under tension cat two, roll it out and spin it up, shooter's discretion."),
                 ("Pilot", "Raider 1-1, airborne."),

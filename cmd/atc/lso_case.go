@@ -34,6 +34,7 @@ type lsoStatus struct {
 
 type lsoCaseSource struct {
 	marshal string // Marshal dashboard host:port ("" = tower weather only)
+	role    string // whose log line it is ("" = Paddles)
 
 	mu   sync.Mutex
 	val  int // 1/2/3, or 0 until the first answer
@@ -70,7 +71,11 @@ func (s *lsoCaseSource) set(st lsoStatus, src string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if st.Case != s.val || src != s.src {
-		log.Info().Int("case", st.Case).Str("from", src).Msg("Paddles: recovery case")
+		role := s.role
+		if role == "" {
+			role = "Paddles"
+		}
+		log.Info().Int("case", st.Case).Str("from", src).Msg(role + ": recovery case")
 	}
 	s.val, s.src, s.info = st.Case, src, st
 }

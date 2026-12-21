@@ -1144,13 +1144,13 @@ func (c *ATCComposer) MarshalDepartureClear(callsign, zone, toName string, freqM
 // prepends the next-up pilot callsign so the full TX comes out as
 // "Raider 04, Deckboss, cat one is clear." — role identifier inside the
 // response makes it unambiguous to the next-up pilot who's calling them.
-func (c *ATCComposer) DeckbossCatClear(catNum int) string {
+func (c *ATCComposer) DeckbossCatClear(catNum, recCase int) string {
 	cat := numberWord(catNum)
 	return pick([]string{
-		fmt.Sprintf("Deckboss, cat %s is clear.", cat),
-		fmt.Sprintf("Deckboss, cat %s clear, deck is moving.", cat),
-		fmt.Sprintf("Deckboss, cat %s off the deck.", cat),
-	})
+		fmt.Sprintf("Deckboss, cat %s is clear", cat),
+		fmt.Sprintf("Deckboss, cat %s clear, deck is moving", cat),
+		fmt.Sprintf("Deckboss, cat %s off the deck", cat),
+	}) + DeckbossDepartureCase(recCase)
 }
 
 // DeckbossBolterPattern — pilot remaining in bolter pattern for trap
@@ -1178,13 +1178,25 @@ func (c *ATCComposer) DeckbossDeckFull(callsign string) string {
 // DeckbossRadioCheck — radio check response.
 // ── Deckboss Composer Methods ─────────────────────────────────────────────────
 
-func (c *ATCComposer) DeckbossCatAssignment(callsign string, catNum int) string {
+// DeckbossCatAssignment clears a green jet to its cat. recCase (1-3) adds the
+// departure case on the end, "case one departure" (operator 2026-12-20); 0 =
+// not known, left out.
+func (c *ATCComposer) DeckbossCatAssignment(callsign string, catNum, recCase int) string {
 	cat := numberWord(catNum)
 	return pick([]string{
-		fmt.Sprintf("%s, Deckboss, cleared to cat %s.", callsign, cat),
-		fmt.Sprintf("%s, Deckboss, cat %s is yours, taxi forward.", callsign, cat),
-		fmt.Sprintf("%s, Deckboss, proceed to cat %s.", callsign, cat),
-	})
+		fmt.Sprintf("%s, Deckboss, cleared to cat %s", callsign, cat),
+		fmt.Sprintf("%s, Deckboss, cat %s is yours, taxi forward", callsign, cat),
+		fmt.Sprintf("%s, Deckboss, proceed to cat %s", callsign, cat),
+	}) + DeckbossDepartureCase(recCase)
+}
+
+// DeckbossDepartureCase is the end of a cat clearance: ", case two departure."
+// for recCase 1-3, else just ".".
+func DeckbossDepartureCase(recCase int) string {
+	if recCase < 1 || recCase > 3 {
+		return "."
+	}
+	return fmt.Sprintf(", case %s departure.", numberWord(recCase))
 }
 
 
