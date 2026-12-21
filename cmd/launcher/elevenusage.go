@@ -26,7 +26,7 @@ import (
 var (
 	// Must match atc.exe's --elevenlabs-stop-at (same default): the dashboard
 	// warns ahead of the switch the roles make (cmd/atc/eleven_cap.go).
-	flagElevenStopAt = flag.Int("elevenlabs-stop-at", 127000, "ElevenLabs credits at which the SkyEye roles switch to OpenAI (atc.exe --elevenlabs-stop-at); the dashboard warns as it nears")
+	flagElevenStopAt = flag.Int("elevenlabs-stop-at", 200000, "ElevenLabs credits at which the SkyEye roles switch to OpenAI (atc.exe --elevenlabs-stop-at); the dashboard warns as it nears")
 	flagElevenMonthly  = flag.Int("elevenlabs-monthly-credits", 127500, "ElevenLabs plan credits per billing month, used only when the account cannot be read (squadron plan: 127,500 - operator 2026-10-15); the dashboard warns at 80 % and 95 %")
 	flagElevenResetDay = flag.Int("elevenlabs-reset-day", 14, "Day of the month the ElevenLabs credits reset (the subscription date; Creator from 2026-10-14)")
 )

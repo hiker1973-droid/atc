@@ -253,7 +253,7 @@ func newRootCommand() *cobra.Command {
 	// (measured: Lisa's 194-char tower line 85 -> 43), and the operator could
 	// not hear the difference on the round 15 A/B ("Do flash I cannot tell the
 	// difference"). eleven_multilingual_v2 is the richer, 2x-cost model.
-	f.IntVar(&flagElevenStopAt, "elevenlabs-stop-at", 127000, "ElevenLabs credits used this billing period (the account's count) at which every role switches to OpenAI until the period resets; checked every 10 min (operator 2026-10-16: \"flip to open AI once we hit 127k\"; 0 = never)")
+	f.IntVar(&flagElevenStopAt, "elevenlabs-stop-at", 200000, "ElevenLabs credits used this billing period (the account's count) at which every role switches to OpenAI until the period resets; checked every 10 min (operator 2026-10-16: 127k; raised to 200k 2026-12-21 for the 220,967 plan; 0 = never)")
 	f.StringVar(&flagElevenLabsModel, "elevenlabs-model", elFlash, "ElevenLabs model (default Flash, half the credits of eleven_multilingual_v2)")
 	f.StringVar(&flagElevenCommandVoice, "elevenlabs-command-voice", elAlexandra, "ElevenLabs voice ID for Command (default library \"Alexandra\", American woman, since 2026-12-02; Jodi stays the Departure voice)")
 	f.StringVar(&flagElevenJTACVoice, "elevenlabs-jtac-voice", elAdam, "ElevenLabs voice ID for Hitman (default Adam, American; was Scotty)")
