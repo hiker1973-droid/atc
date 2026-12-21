@@ -311,6 +311,8 @@ func roleFromCmd(bat, title, cmd string) Role {
 		r.LogFile = "atc-lso.log"
 	case strings.Contains(cmd, "--gci-only"):
 		r.LogFile = "atc-gci.log"
+	case strings.Contains(cmd, "--guard-only"): // atc.exe writes atc-guard.log, not the airfield's
+		r.LogFile = "atc-guard.log"
 	default:
 		r.LogFile = "atc-" + strings.ToLower(r.Airfield) + ".log"
 	}

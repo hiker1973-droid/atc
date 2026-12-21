@@ -29,4 +29,4 @@ set GOMEMLIMIT=256MiB
 :: Hornets' COMM1 CH5 and the mission's AI E-3 Darkstar 1-1, as on Caucasus: DCS's
 :: AI AWACS never transmits on SRS, so pilots on SRS hear only this one. No PG
 :: height grid: radar horizon only, no terrain masking.
-start "vSFG-7 GCI Darkstar (Persian Gulf)" cmd /c "%~dp0atc.exe --gci-only --map pg --airfield OMDM --gci-callsign Darkstar --gci-freq 264.0 --gci-picture-interval 5m --srs-addr %SRS% --tacview-addr %TACVIEW% --eam-password %EAM% --log-level %LOG%"
+start "vSFG-7 GCI Darkstar (Persian Gulf)" cmd /c "%~dp0atc.exe --gci-only --map pg --airfield OMDM --gci-callsign Darkstar --gci-freq 264.0 --gci-picture-interval 10m --srs-addr %SRS% --tacview-addr %TACVIEW% --eam-password %EAM% --log-level %LOG%"

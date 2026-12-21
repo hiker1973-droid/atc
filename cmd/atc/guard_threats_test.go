@@ -213,3 +213,23 @@ func TestCollapseDigits(t *testing.T) {
 		t.Errorf("collapseDigits = %q", got)
 	}
 }
+
+// --guard-air-warnings=false (the default): SAM warnings stay, unidentified
+// aircraft are not called.
+func TestGuardAirWarningsOff(t *testing.T) {
+	saveMap := flagMap
+	defer func() { flagMap = saveMap }()
+	flagMap = "kola"
+
+	now := time.Now()
+	store := acmiStore(t, acmiPlayer, "100,T=14.0|67.2|7620,Name=Su-27,Type=Air+FixedWing,Color=Red,Group=G")
+	w := newGuardWatch("Guard")
+	w.air = false
+	if got := w.scan(now, at(store.Contacts(0), now)); len(got) != 0 {
+		t.Errorf("unidentified aircraft called with air warnings off: %+v", got)
+	}
+	sam := acmiStore(t, acmiPlayer, acmiKub1, acmiKub2)
+	if got := w.scan(now, sam.Contacts(0)); len(got) != 1 || !strings.Contains(got[0].Text, "SAM threat") {
+		t.Errorf("SAM warning lost with air warnings off: %+v", got)
+	}
+}

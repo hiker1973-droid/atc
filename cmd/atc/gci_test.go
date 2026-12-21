@@ -173,3 +173,20 @@ func TestGCIAck(t *testing.T) {
 		}
 	}
 }
+
+// Automatic calls are held while no player is in a running mission.
+func TestGCIHoldWhilePaused(t *testing.T) {
+	saveAddr := flagTacviewAddr
+	defer func() { flagTacviewAddr = saveAddr }()
+	if !gciUnprompted(brevity.PictureResponse{}) || !gciUnprompted(brevity.FadedCall{}) || gciUnprompted(brevity.RadioCheckResponse{}) {
+		t.Error("gciUnprompted sorts calls wrong")
+	}
+	flagTacviewAddr = ""
+	if !gciMissionLive(newTacviewPositions()) {
+		t.Error("without a Tacview feed the GCI must keep talking")
+	}
+	flagTacviewAddr = "localhost:42674"
+	if gciMissionLive(newTacviewPositions()) {
+		t.Error("an empty picture counted as a live mission")
+	}
+}

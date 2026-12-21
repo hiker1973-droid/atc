@@ -31,7 +31,7 @@ set GOMEMLIMIT=256MiB
 :: when skyeye.exe came off the servers (two GCIs on 264 talk over each other -
 :: never run skyeye.exe beside this; the dashboard chip shows GCI x2 if it is).
 ::
-:: --gci-picture-interval 5m: SkyEye's own default is 2m; every PICTURE is
+:: --gci-picture-interval 10m: SkyEye's own default is 2m; every PICTURE is
 :: spoken through ElevenLabs. --airfield only tells this atc.exe apart in the
 :: launcher's process match.
-start "vSFG-7 GCI Darkstar (Caucasus)" cmd /c "%~dp0atc.exe --gci-only --map caucasus --airfield UGSB --gci-callsign Darkstar --gci-freq 264.0 --gci-picture-interval 5m --srs-addr %SRS% --tacview-addr %TACVIEW% --eam-password %EAM% --log-level %LOG%"
+start "vSFG-7 GCI Darkstar (Caucasus)" cmd /c "%~dp0atc.exe --gci-only --map caucasus --airfield UGSB --gci-callsign Darkstar --gci-freq 264.0 --gci-picture-interval 10m --srs-addr %SRS% --tacview-addr %TACVIEW% --eam-password %EAM% --log-level %LOG%"

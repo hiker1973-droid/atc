@@ -34,6 +34,7 @@ var (
 	flagGuardVoice string
 	flagGuardGrpc  string
 	flagGuardWarn  bool
+	flagGuardAirWarn bool
 	flagGuardHail  bool
 )
 
@@ -44,7 +45,8 @@ func registerGuardFlags(f *flag.FlagSet) {
 	f.StringVar(&flagGuardName, "guard-name", "Guard", "Guard's spoken name")
 	f.StringVar(&flagGuardVoice, "guard-voice", "echo", "Guard OpenAI TTS voice (the fallback when ElevenLabs is off)")
 	f.StringVar(&flagGuardGrpc, "guard-grpc-addr", "localhost:50051", "DCS-gRPC address Guard orders hailed AI aircraft through")
-	f.BoolVar(&flagGuardWarn, "guard-warnings", true, "Guard calls SAM threats and unidentified aircraft unprompted")
+	f.BoolVar(&flagGuardWarn, "guard-warnings", true, "Guard calls SAM threats unprompted")
+	f.BoolVar(&flagGuardAirWarn, "guard-air-warnings", false, "Guard also calls unidentified aircraft unprompted (off by default to save ElevenLabs credits)")
 	f.BoolVar(&flagGuardHail, "guard-hails", true, "Guard relays hails and orders to red AI aircraft")
 }
 
@@ -149,7 +151,9 @@ func runGuard(ctx context.Context, apiKey string) error {
 		Bool("warnings", flagGuardWarn).Bool("hails", flagGuardHail).Msg("Guard watch starting")
 
 	if store != nil && flagGuardWarn {
-		go runGuardWatch(ctx, store, newGuardWatch(flagGuardName), flagGuardFreq, func(text string) {
+		gw := newGuardWatch(flagGuardName)
+		gw.air = flagGuardAirWarn
+		go runGuardWatch(ctx, store, gw, flagGuardFreq, func(text string) {
 			guardSpeak(ctx, apiKey, flagGuardFreq, text, flagGuardName, guardVoice())
 		})
 	}

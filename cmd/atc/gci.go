@@ -54,6 +54,7 @@ var (
 	flagGCIAutoPicture     bool
 	flagGCIPictureInterval time.Duration
 	flagGCIThreats         bool
+	flagGCIFaded           bool
 	flagGCIThreatInterval  time.Duration
 	flagGCIThreatRadiusNM  float64
 	flagGCITacviewPassword string
@@ -82,6 +83,7 @@ func registerGCIFlags(f *flag.FlagSet) {
 	f.DurationVar(&flagGCIPictureInterval, "gci-picture-interval", 5*time.Minute,
 		"Automatic PICTURE interval (SkyEye's default is 2m; 5m keeps ElevenLabs credits down)")
 	f.BoolVar(&flagGCIThreats, "gci-threats", true, "Call THREATs to friendlies on frequency")
+	f.BoolVar(&flagGCIFaded, "gci-faded", false, "Speak FADED calls when a contact drops off the picture (off by default to save ElevenLabs credits)")
 	f.DurationVar(&flagGCIThreatInterval, "gci-threat-interval", 3*time.Minute, "Cooldown between THREAT calls on the same group")
 	f.Float64Var(&flagGCIThreatRadiusNM, "gci-threat-radius", 25, "Briefed radius for mandatory THREAT calls, nm")
 	f.StringVar(&flagGCITacviewPassword, "gci-tacview-password", "", "Tacview real-time telemetry password, if the server sets one")
@@ -333,7 +335,7 @@ func runGCI(ctx context.Context, apiKey string) {
 
 	calls := make(chan controller.Call)
 	wg.Go(func() { ctrl.Run(ctx, calls) })
-	wg.Go(func() { gciSpeak(ctx, apiKey, comp, calls, say) })
+	wg.Go(func() { gciSpeak(ctx, apiKey, comp, calls, say, store) })
 	// Station watch + the dashboard chip's status file (gci_coverage.go).
 	wg.Go(func() {
 		tk := time.NewTicker(10 * time.Second)
@@ -344,7 +346,7 @@ func runGCI(ctx context.Context, apiKey string) {
 			} else {
 				on, changed, radars := cov.onStation()
 				writeGCIStatus(gciStatus{Callsign: cs, Coverage: true, OnStation: on, Radars: gciRadarsText(radars), At: time.Now()})
-				if changed {
+				if changed && gciMissionLive(store) { // no one to tell while paused
 					msg := fmt.Sprintf("All players, %s, off station.", cs)
 					if on {
 						msg = fmt.Sprintf("All players, %s, on station.", cs)
@@ -486,6 +488,35 @@ func gciRoute(c *controller.Controller, r any) {
 	}
 }
 
+// gciLiveWindow: a player Tacview has updated this recently means the mission
+// is running. A paused DCS sends no updates, so the window goes stale.
+const gciLiveWindow = 60 * time.Second
+
+// gciMissionLive reports whether a player is in a running mission. Without a
+// Tacview feed there is no way to tell, so the GCI talks as before.
+func gciMissionLive(store *tacviewPositions) bool {
+	if flagTacviewAddr == "" || store == nil {
+		return true
+	}
+	for _, c := range store.Contacts(gciLiveWindow) {
+		if c.IsPlayer() {
+			return true
+		}
+	}
+	return false
+}
+
+// gciUnprompted: the calls the GCI makes on its own (automatic PICTURE,
+// THREAT, MERGED, FADED). They are held while the mission is paused or empty;
+// answers to a pilot's own request are other types and always go out.
+func gciUnprompted(call any) bool {
+	switch call.(type) {
+	case brevity.PictureResponse, brevity.ThreatCall, brevity.MergedCall, brevity.FadedCall:
+		return true
+	}
+	return false
+}
+
 // gciCompose turns a controller call into speech (SkyEye's application.composeCall).
 func gciCompose(comp composer.Composer, call any) (composer.NaturalLanguageResponse, bool) {
 	switch c := call.(type) {
@@ -556,7 +587,7 @@ func gciCheckIn(comp composer.Composer, c brevity.CheckInResponse) composer.Natu
 }
 
 // gciSpeak speaks the controller's calls one at a time, in order.
-func gciSpeak(ctx context.Context, apiKey string, comp composer.Composer, calls <-chan controller.Call, say <-chan string) {
+func gciSpeak(ctx context.Context, apiKey string, comp composer.Composer, calls <-chan controller.Call, say <-chan string, store *tacviewPositions) {
 	srsHost, srsPort, _ := net.SplitHostPort(flagSRSAddr)
 	vp := gciVoice()
 	for {
@@ -575,6 +606,16 @@ func gciSpeak(ctx context.Context, apiKey string, comp composer.Composer, calls 
 			noteOwnTX(flagGCIFreq, text)
 			transmitExternalAudioFile(ctx, mp3, flagGCIFreq, flagGCICallsign, srsHost, srsPort, flagExternalAudio)
 		case call := <-calls:
+			if gciUnprompted(call.Call) && !gciMissionLive(store) {
+				// Foothold pauses when empty (operator 2026-12-21: "hold until mission is active").
+				log.Debug().Type("call", call.Call).Msg("GCI: held - no player in the mission")
+				continue
+			}
+			if _, faded := call.Call.(brevity.FadedCall); faded && !flagGCIFaded {
+				// ElevenLabs burn (2026-12-21): busy Foothold made ~70 faded calls a day.
+				log.Debug().Msg("GCI: faded call not spoken (--gci-faded=false)")
+				continue
+			}
 			resp, ok := gciCompose(comp, call.Call)
 			if !ok || resp.Speech == "" {
 				log.Debug().Type("call", call.Call).Msg("GCI: nothing to say for call")

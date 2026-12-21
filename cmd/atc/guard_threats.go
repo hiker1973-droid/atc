@@ -121,10 +121,11 @@ type guardWatch struct {
 	mu   sync.Mutex
 	last map[string]time.Time
 	name string
+	air  bool // also warn of unidentified aircraft, not just SAMs
 }
 
 func newGuardWatch(name string) *guardWatch {
-	return &guardWatch{last: map[string]time.Time{}, name: name}
+	return &guardWatch{last: map[string]time.Time{}, name: name, air: true}
 }
 
 // due reports whether key may speak now, and marks it spoken if so.
@@ -190,7 +191,11 @@ func (w *guardWatch) scan(now time.Time, contacts []tacviewContact) []guardWarni
 				continue
 			}
 		}
-		// Then the nearest unidentified aircraft.
+		// Then the nearest unidentified aircraft (off by default: ~1,000 calls a
+		// week on Foothold, the biggest ElevenLabs spender, 2026-12-21).
+		if !w.air {
+			continue
+		}
 		var near *tacviewContact
 		nearNm := math.MaxFloat64
 		for i := range reds {
