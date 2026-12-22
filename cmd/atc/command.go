@@ -136,6 +136,12 @@ func commandResponse(text, callsign, channelName string) string {
 		return fmt.Sprintf("%s, %s, copy, switching approved, good day.", callsign, channelName)
 	}
 
+	// "Signing out for the Abe" (Day 2026-12-22 05:37, a miss): leaving the
+	// frequency for the boat or a field.
+	if containsAny(lower, "signing out", "signing off", "sign out", "sign off", "checking out") {
+		return fmt.Sprintf("%s, %s, copy, switching approved, good day.", callsign, channelName)
+	}
+
 	// Fence out — leaving combat/training area (check before fence in/check
 	// so "fence out" isn't swallowed by a looser "fence" match).
 	if containsAny(lower, "fence out", "fence-out", "fenceout", "fencing out") {

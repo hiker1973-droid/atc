@@ -1483,6 +1483,7 @@ func normalizeCallsignLocal(text string) string {
 	replacements := [][]string{
 		// Squadron callsigns
 		{"reader", "Raider"}, {"radar", "Raider"}, {"rater", "Raider"}, {"raiders", "Raider"},
+		{"header", "Raider"}, // Day 2026-12-21 18:07: "Deck boss header 319, green jet"
 		{"vino", "Venom"}, {"venue", "Venom"}, {"demon", "Venom"},
 		// Tower callsign mishearings
 		{"al dhafra", "Al Dhafra"}, {"dhafra", "Al Dhafra"},

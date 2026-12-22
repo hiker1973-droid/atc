@@ -1740,6 +1740,7 @@ func normalizeCallsign(text string) string {
 		{"reader", "Raider"},
 		{"raider", "Raider"},
 		{"radar", "Raider"},
+		{"header", "Raider"},
 		{"rater", "Raider"},
 		{"raiders", "Raider"},
 		// Whisper sometimes hears "zero" (in spoken modex "0 3 2") as "zoo"

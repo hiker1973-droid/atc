@@ -415,6 +415,11 @@
     "name": "Bodo ATIS",
     "icao": "ENBO",
     "freq": 249.15
+   },
+   {
+    "name": "Evenes ATIS",
+    "icao": "ENEV",
+    "freq": 248.8
    }
   ]
  }

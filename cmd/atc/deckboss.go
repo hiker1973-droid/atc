@@ -37,7 +37,26 @@ var deckbossAddrPrefixes = []string{"deckboss", "deck boss", "duck boss", "duckb
 	// "TechPass Raider 032 green jet", "Deckbox, Raider 035, Greenjet" - while
 	// Raider 302 and 319 (heard as "Deck boss") were answered.
 	"deckbox", "deck box", "deck pass", "deckpass", "tech pass", "techpass",
-	"deck bus", "deckbus", "tech bus", "techbus"}
+	"deck bus", "deckbus", "tech bus", "techbus",
+	// Night 2026-12-22 11:11:32: "Stack boss, Raider 302 current BRC." unanswered.
+	"stack boss", "stackboss"}
+
+// ofModexRe: Whisper writes "three oh seven" as "3 of 7" (Night 2026-12-21
+// 16:26:48, answered "3 of 7 airborne., Deckboss, copy airborne").
+var ofModexRe = regexp.MustCompile(`\b(\d) of (\d)\b`)
+
+// deckLeadCallsignRe: a callsign that opens a call with no address and no comma -
+// "319 airborne." (Day 2026-12-21 18:10:30) was answered "319 airborne.,
+// Deckboss, copy airborne".
+var deckLeadCallsignRe = regexp.MustCompile(`^(?:([A-Za-z]+)\s+)?(\d{3})\b`)
+
+// deckbossTensionOnCat: an addressed "tension" call from the jet holding a
+// cat is the under-tension call even when the cat word is lost - "attention,
+// I got one", "enter attention on account 1" (Day 2026-12-22 04:48, 05:23,
+// both unanswered).
+func deckbossTensionOnCat(lower string, addressed, holdsCat bool) bool {
+	return addressed && holdsCat && containsAny(lower, "tension", "attention")
+}
 
 // deckbossCallsign is the caller's callsign as Deckboss keys its cats.
 //
@@ -49,6 +68,7 @@ var deckbossAddrPrefixes = []string{"deckboss", "deck boss", "duck boss", "duckb
 // "Raider". Anything left in front of the "<word> <modex>" pair is a garbled
 // address and is dropped.
 func deckbossCallsign(text string) string {
+	text = ofModexRe.ReplaceAllString(text, "${1}0${2}")
 	cs := joinCallsignDigits(extractCallsignSkippingAddress(text, deckbossAddrPrefixes...))
 	f := strings.Fields(cs)
 	// A bare modex - "Deckboss, 302, ready" - is a Raider.
@@ -61,6 +81,12 @@ func deckbossCallsign(text string) string {
 			f[0] = "Raider"
 		}
 		return strings.Join(f, " ")
+	}
+	if m := deckLeadCallsignRe.FindStringSubmatch(cs); m != nil {
+		if m[1] == "" {
+			return "Raider " + m[2]
+		}
+		return m[1] + " " + m[2]
 	}
 	return cs
 }
@@ -306,7 +332,8 @@ func deckbossLoop(ctx context.Context, srsAddr string, freqMHz float64, apiKey, 
 			}
 			transmit(reply)
 
-		case (containsAny(lower, "tension", "ready") && containsAny(lower, "cat")) || containsAny(lower, "shoot"):
+		case (containsAny(lower, "tension", "ready") && containsAny(lower, "cat")) || containsAny(lower, "shoot") ||
+			deckbossTensionOnCat(lower, addressed, deck.GetCatByCallsign(callsign) > 0):
 			if !addressed {
 				log.Debug().Str("text", text).Msg("Deckboss: §2 dropped — not address-led, likely self-echo of under-tension response")
 				return

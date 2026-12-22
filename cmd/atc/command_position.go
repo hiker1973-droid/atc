@@ -131,6 +131,8 @@ var (
 	// times two" were misses; "proceeding to IP Granite" at 19:28).
 	inHotRe      = regexp.MustCompile(`\b(in hot|rolling in|in from the \w+)\b`)
 	releaseRe    = regexp.MustCompile(`\b(pickle|rifle|bombs away)\b`)
+	// "Command, Raider 303, Magnum SA-6." (Day 2026-12-22 05:30, a miss).
+	magnumRe = regexp.MustCompile(`\bmagnum\b`)
 	attackMoveRe = regexp.MustCompile(`\b(inbound|proceeding|en ?route)\b`)
 )
 
@@ -148,7 +150,8 @@ func commandShotResponse(text, callsign, channelName string, store *tacviewPosit
 	release := releaseRe.FindStringSubmatch(lower)
 	inHot := inHotRe.MatchString(lower)
 	move := attackMoveRe.MatchString(lower)
-	if !splash && fox == nil && release == nil && !inHot && !move {
+	magnum := magnumRe.MatchString(lower)
+	if !splash && fox == nil && release == nil && !inHot && !move && !magnum {
 		return ""
 	}
 	// "302 Fox 3, 26 for 73" extracts as "302 Fox 3".
@@ -164,6 +167,12 @@ func commandShotResponse(text, callsign, channelName string, store *tacviewPosit
 		return ""
 	}
 	switch {
+	case magnum:
+		return commandPick([3]string{
+			fmt.Sprintf("%s, %s, copy Magnum.", callsign, channelName),
+			fmt.Sprintf("%s, %s, roger Magnum.", callsign, channelName),
+			fmt.Sprintf("%s, %s, copy your Magnum.", callsign, channelName),
+		})
 	case release != nil:
 		word := release[1]
 		if word == "bombs away" {

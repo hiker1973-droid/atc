@@ -247,7 +247,9 @@ var (
 	lsoModexRe  = regexp.MustCompile(`\b(\d)[\s-]?(\d)[\s-]?(\d)\b`)
 	lsoRadioChk = regexp.MustCompile(`(?i)radio check|comm check|com check|comms check|comp check|comcheck|how copy`)
 	// lsoAbeamRe: "302 abeam" (Whisper: "a beam", or just "beam").
-	lsoAbeamRe = regexp.MustCompile(`(?i)\ba[\s-]?beam\b|\bbeam\b`)
+	// "303 AB." is Whisper's "303 abeam" (Day 2026-12-22 05:54, a miss): AB
+	// counts only when the call is nothing but the callsign and AB.
+	lsoAbeamRe = regexp.MustCompile(`(?i)\ba[\s-]?beam\b|\bbeam\b|^\W*(?:[a-z]+\s+)?\d[\s-]?\d[\s-]?\d\W+a\.?b\.?\W*$`)
 	// lsoBreakRe: "302 in the break" (Day 2026-10-18, three times, unanswered).
 	lsoBreakRe = regexp.MustCompile(`(?i)\b(?:in the|at the|on the|in) break\b|\bbreaking\b`)
 	// lsoThreeQuarterRe + lsoStateRe: a ball call without "ball" - "Raider
