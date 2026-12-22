@@ -7,6 +7,12 @@ Paddles · Off the boat · Command · Hitman 1-1 / 2-1 · Cleared hot? · Range 
 Overlord Actual · Texaco · Darkstar · GCI calls · **Combat calls** · A full sortie · Airfield ATC ·
 Tower radios · Syria towers · Departure · Arrival · Tower calls · **Multi-ship** · No answer?
 
+## v1.57 (22 DEC 2026) - 15-20 s line-up gap
+
+Follows 0ef3b2c (on all three rigs 2026-12-22; not heard over SRS). Card 25 Departure: the takeoff clearance comes
+15-20 s after line up and wait (was + 5 s). A second jet calling while one is lined up is held for spacing.
+Phraseology v4.7: Holding short row says the same.
+
 ## v1.56 (16 DEC 2026) - Marshal emergency
 
 Follows 581216a (live on all three rigs 2026-12-16; not heard over SRS). Card 8 gains an EMERGENCY band: "declaring

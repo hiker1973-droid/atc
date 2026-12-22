@@ -191,8 +191,8 @@ CARDS = os.path.join(CACHE, "cards")      # kneeboard renders, only used to feed
 LOGO = os.path.join(os.path.dirname(PACKET), "vsfg7_patch.png")
 NK.set_logo(LOGO, "circle")
 
-VER = "v1.56"
-DATE = "16 DEC 2026"   # release date of VER - change it together with VER
+VER = "v1.57"
+DATE = "22 DEC 2026"   # release date of VER - change it together with VER
 STAMP = "%s  ·  %s" % (VER, DATE)
 
 EYE_ALL = "vSFG-7  ·  SKYEYE ATC  ·  HORNET + VIPER"
@@ -333,7 +333,8 @@ def c03_deckboss_flow():
     NK.band(c, "THE LAUNCH", "in order")
     NK.steps(c, [
         ("REQUEST TAXI", "\"Deckboss, Raider 1, request taxi\" - or green jet."),
-        ("", "Reply: cleared to cat N, case one/two/three departure, or join the conga line."),
+        ("", "Reply: cleared to cat N, case one/two/three departure,"),
+        ("", "or join the conga line."),
         ("TENSION", "\"Deckboss, Raider 1, ready cat 2\" - or shoot."),
         ("", "Reply: under tension, roll it out and spin it up,"),
         ("", "shooter's discretion."),
@@ -375,7 +376,8 @@ def c04_deckboss_calls():
     NK.band(c, "SAMPLE", "Raider 1 and Raider 2 on the deck")
     NK.steps(c, [
         ("RAIDER 1", "Deckboss, Raider 1, request taxi."),
-        ("DECKBOSS", "Raider 1, Deckboss, cleared to cat two, case one departure."),
+        ("DECKBOSS", "Raider 1, Deckboss, cleared to cat two,"),
+        ("", "case one departure."),
         ("RAIDER 1", "Deckboss, Raider 1, ready cat two."),
         ("DECKBOSS", "Raider 1, Deckboss, under tension cat two,"),
         ("", "roll it out and spin it up, shooter's discretion."),
