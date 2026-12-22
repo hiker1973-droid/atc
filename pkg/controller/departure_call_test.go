@@ -120,7 +120,7 @@ func TestDepartureCallAfterTakeoffClearance(t *testing.T) {
 	c, sent, handle := departureController(t)
 	handle("Test Tower, Raider 302, request taxi")
 	handle("Test Tower, Raider 302, holding short, ready for takeoff")
-	// Line up and wait arms a 5 s auto-release; do the release here.
+	// Line up and wait arms a 15-20 s auto-release; do the release here.
 	c.airfieldState.ClearForTakeoff("Raider 302")
 	if c.airfieldState.Get("Raider 302") == nil || len(c.airfieldState.ActiveDepartures()) != 1 {
 		t.Fatalf("not cleared for takeoff: %q", *sent)

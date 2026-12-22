@@ -44,14 +44,14 @@ Triggers come from `pkg/controller/controller.go` (the intent classifier). Respo
 
 **Triggers:** `holding short` · `hold short` · `short of runway` · `at the hold`  *(when no inbound traffic conflict)*
 
-Replaces the legacy single-TX "advise ready" ack: pilot no longer has to make a second "ready for takeoff" call. The controller acks with TX1 (line up and wait) and fires TX2 (cleared for takeoff) automatically after `AutoReleaseDelay` (5s, `pkg/controller/controller.go`). At fire time the auto-release re-checks: no new inbound within `HoldShortRadiusNm`, `DepartureSpacingSec` window honored, this aircraft still at the head of the departure queue, not already cleared by another path. If any re-check fails, the goroutine silently skips and the existing proactive departure-release monitor takes over.
+Replaces the legacy single-TX "advise ready" ack: pilot no longer has to make a second "ready for takeoff" call. The controller acks with TX1 (line up and wait) and fires TX2 (cleared for takeoff) automatically after a random 15-20 s (`AutoReleaseDelayMin`/`Max`, `pkg/controller/controller.go`). At fire time the auto-release re-checks: no new inbound within `HoldShortRadiusNm`, `DepartureSpacingSec` window honored, this aircraft still at the head of the departure queue, not already cleared by another path. If any re-check fails, the goroutine silently skips and the existing proactive departure-release monitor takes over.
 
 **TX1 (`HoldShortLineUpAndWait`) variants:**
 1. `{CALLSIGN}, {TOWER}, runway {RUNWAY}, line up and wait.`
 2. `{CALLSIGN}, {TOWER}, line up and wait runway {RUNWAY}.`
 3. `{CALLSIGN}, {TOWER}, runway {RUNWAY} line up and wait, will advise.`
 
-**TX2 (`ClearedForTakeoff` at T+5s)** — same composer used by §6.
+**TX2 (`ClearedForTakeoff` at T+15-20s)** — same composer used by §6.
 
 **Vestigial:** the prior single-TX `HoldShort` composer method (`hold short runway X, number one, advise ready` / `standby` / `you are next for departure`) is left in place at `pkg/composer/composer.go` for a possible future `--no-auto-release` opt-out flag, but no controller path calls it.
 

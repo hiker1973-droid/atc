@@ -413,7 +413,7 @@ unchanged (Persian Gulf, Syria, Black Sea); Germany and Iraq towers are not prin
 - **12 Syria towers** — eight fields with Hornet presets off the ratified Eastern Med card;
   Paphos 249.100 vs CH 19 252.100 (TEXACO 1), H3 = H4, unpreset ATIS, the two-card problem,
   DCS F-menu tower on a different frequency (all from memory `syria-theatre`, re-read in code).
-- **13 Departure** — taxi → holding short → LUAW → +5 s cleared (`AutoReleaseDelay`) →
+- **13 Departure** — taxi → holding short → LUAW → +15-20 s cleared (`AutoReleaseDelayMin`/`Max`) →
   airborne (angels 3–6 random, `DepartureRelease`) → 7 DME → Command. Holds: inbound inside
   15 nm hold short, 15–20 nm LUAW (`LineUpWaitRadiusNm`, `HoldShortRadiusNm`), 60 s spacing.
 - **14 Arrival** — overhead flow, >15 nm "continue inbound", wheels check, options, straight

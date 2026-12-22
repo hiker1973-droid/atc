@@ -204,7 +204,7 @@ func (c *ATCComposer) HoldShortTraffic(callsign, activeRunway, trafficCallsign s
 
 // HoldShortLineUpAndWait acks a holding-short call with no traffic on final —
 // TX1 of the two-stage auto-release flow. The controller fires ClearedForTakeoff
-// as TX2 after AutoReleaseDelay. Three variants. (For the with-traffic LUAW
+// as TX2 15-20 s later (autoReleaseDelay). Three variants. (For the with-traffic LUAW
 // variant see LineUpAndWait.)
 func (c *ATCComposer) HoldShortLineUpAndWait(callsign, activeRunway string) string {
 	rwy := spellRunway(activeRunway)

@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"math/rand/v2"
 	"regexp"
 	"sort"
 	"strings"
@@ -58,11 +59,12 @@ const (
 	// the window get a HoldForSpacing response; the proactive monitor skips
 	// silently and retries on the next tick.
 	DepartureSpacingSec = 60 * time.Second
-	// AutoReleaseDelay — gap between the LUAW ack (TX1) and the auto-issued
-	// ClearedForTakeoff (TX2) on the no-traffic holding-short path. Realistic
-	// tower cadence: pilot calls hold-short, tower acks "line up and wait"
-	// while it scans final, then clears for takeoff a few seconds later.
-	AutoReleaseDelay = 5 * time.Second
+	// AutoReleaseDelayMin/Max — gap between the LUAW ack (TX1) and the
+	// auto-issued ClearedForTakeoff (TX2) on the no-traffic holding-short path,
+	// picked at random per departure. Gives the pilot time to taxi on and line
+	// up before the clearance (was a flat 5 s until 2026-12-22).
+	AutoReleaseDelayMin = 15 * time.Second
+	AutoReleaseDelayMax = 20 * time.Second
 	// MaxAnnouncedQueuePosition caps queue-position suffix at this rank.
 	// Positions beyond will hear the ones ahead get cleared first, so
 	// announcing 4+ adds chatter without value.
@@ -964,6 +966,11 @@ func (c *ATCController) handleTakeoffRequest(
 		return c.maybeAppendQueuePositionSuffix(response, ac, s)
 	}
 
+	// Another jet is lined up on the runway waiting for its release.
+	if response := c.holdForLinedUp(callsign, ac, s); response != "" {
+		return response
+	}
+
 	// No conflict — clear for takeoff. If this is the first call and the
 	// aircraft was never in the departure queue, enqueue then immediately
 	// clear: an empty runway with no inbound conflict means no reason to
@@ -1051,27 +1058,56 @@ func (c *ATCController) handleHoldingShortRequest(
 		return c.maybeAppendQueuePositionSuffix(response, ac, s)
 	}
 
+	// Another jet is lined up on the runway waiting for its release.
+	if response := c.holdForLinedUp(callsign, ac, s); response != "" {
+		return response
+	}
+
 	// No conflict — two-stage flow. TX1 is LUAW; scheduleAutoRelease fires
-	// ClearedForTakeoff (TX2) after AutoReleaseDelay with re-checked conditions
+	// ClearedForTakeoff (TX2) after autoReleaseDelay with re-checked conditions
 	// (no new inbound conflict, spacing window honored, still queue head). The
 	// HoldingShort flag opens the existing proactive departure-release path as
 	// a fallback if the goroutine is cancelled mid-sleep; the AutoReleaseAt
 	// time-gate in checkConflicts prevents that path from firing inside the
-	// 5s LUAW gap.
+	// LUAW gap.
 	s.EnqueueDeparture(ac)
-	ac.AutoReleaseAt = time.Now().Add(AutoReleaseDelay)
-	log.Info().Str("callsign", callsign).Dur("delay", AutoReleaseDelay).Msg("LUAW issued — auto-release armed")
-	go c.scheduleAutoRelease(ctx, callsign)
+	delay := autoReleaseDelay()
+	ac.AutoReleaseAt = time.Now().Add(delay)
+	log.Info().Str("callsign", callsign).Dur("delay", delay).Msg("LUAW issued — auto-release armed")
+	go c.scheduleAutoRelease(ctx, callsign, delay)
 	return c.composer.HoldShortLineUpAndWait(callsign, s.ActiveRunway)
 }
 
-// scheduleAutoRelease waits AutoReleaseDelay and then issues ClearedForTakeoff
+// autoReleaseDelay picks the LUAW-to-clearance gap for one departure.
+func autoReleaseDelay() time.Duration {
+	return AutoReleaseDelayMin + rand.N(AutoReleaseDelayMax-AutoReleaseDelayMin+1)
+}
+
+// holdForLinedUp holds callsign short while another jet sits on the runway in
+// its LUAW gap, quoting that jet's release plus the departure spacing. Returns
+// "" when nobody is lined up. checkConflicts releases the held jet later.
+func (c *ATCController) holdForLinedUp(callsign string, ac *state.AircraftState, s *state.AirfieldState) string {
+	other := s.LinedUpDeparture(callsign, time.Now())
+	if other == nil {
+		return ""
+	}
+	s.EnqueueDeparture(ac) // idempotent
+	secsLeft := int(math.Ceil((time.Until(other.AutoReleaseAt) + DepartureSpacingSec).Seconds()))
+	log.Info().
+		Str("callsign", callsign).
+		Str("linedUp", other.Callsign).
+		Int("secondsLeft", secsLeft).
+		Msg("departure held — another jet lined up and waiting")
+	return c.maybeAppendQueuePositionSuffix(c.composer.HoldForSpacing(callsign, s.ActiveRunway, secsLeft), ac, s)
+}
+
+// scheduleAutoRelease waits out the delay and then issues ClearedForTakeoff
 // to the named callsign if conditions still permit. Called as a goroutine from
 // handleHoldingShortRequest's no-traffic path. Skips silently when the aircraft
 // has gone, was already cleared by another path, has a new inbound conflict,
 // is inside the departure-spacing window, or is no longer at the queue head —
 // the proactive monitor takes over from there.
-func (c *ATCController) scheduleAutoRelease(ctx context.Context, callsign string) {
+func (c *ATCController) scheduleAutoRelease(ctx context.Context, callsign string, delay time.Duration) {
 	select {
 	case <-ctx.Done():
 		// Expected only on process shutdown — ctx is the long-lived srsLoop
@@ -1079,7 +1115,7 @@ func (c *ATCController) scheduleAutoRelease(ctx context.Context, callsign string
 		// (which would silently kill every auto-release) is visible.
 		log.Info().Str("callsign", callsign).Msg("auto-release skipped — context cancelled during LUAW wait")
 		return
-	case <-time.After(AutoReleaseDelay):
+	case <-time.After(delay):
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()

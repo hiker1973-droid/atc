@@ -76,7 +76,7 @@ two-stage clearance automatically:
 
 1. Immediate ack: *"…runway two seven, line up and wait."* — you taxi onto
    the runway and hold position.
-2. ~5 seconds later: *"…wind two seven zero at one zero, runway two seven,
+2. 15-20 seconds later: *"…wind two seven zero at one zero, runway two seven,
    cleared for takeoff. Report airborne when clear."*
 
 You no longer have to call *"request takeoff"* / *"ready for departure"* as

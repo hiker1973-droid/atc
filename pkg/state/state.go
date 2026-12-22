@@ -1445,12 +1445,31 @@ func (s *AirfieldState) Rename(from, to string) bool {
 // short and is not yet cleared: the one the tower releases next. A jet still
 // taxiing does not hold up one that is waiting at the runway - the queue
 // head that blocked Venom 201 at Senaki (2026-10-15 18:36) had only been
-// cleared to taxi.
+// cleared to taxi. A jet already told to line up and wait goes first: it is on
+// the runway, whatever order the queue was built in.
 func (s *AirfieldState) NextReadyDeparture() *AircraftState {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	for _, ac := range s.DepartureQueue {
+		if ac.HoldingShort && !ac.TakeoffCleared && !ac.AutoReleaseAt.IsZero() {
+			return ac
+		}
+	}
+	for _, ac := range s.DepartureQueue {
 		if ac.HoldingShort && !ac.TakeoffCleared {
+			return ac
+		}
+	}
+	return nil
+}
+
+// LinedUpDeparture returns a queued departure other than callsign that was told
+// to line up and wait and is still inside its auto-release gap, or nil.
+func (s *AirfieldState) LinedUpDeparture(callsign string, now time.Time) *AircraftState {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	for _, ac := range s.DepartureQueue {
+		if ac.Callsign != callsign && ac.HoldingShort && !ac.TakeoffCleared && now.Before(ac.AutoReleaseAt) {
 			return ac
 		}
 	}

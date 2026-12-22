@@ -37,12 +37,12 @@ All frequencies are **AM**, encryption **off**.
    - ATC: *"…taxi to runway 27, altimeter 29.92, hold short, advise ready"*
    - Triggers: `request taxi` · `request ground` · `taxi to` · `ready to taxi`
 
-4. **Hold short → cleared for takeoff (auto, v1.4.0)** — at the hold line. No second call needed: Tower acks with line-up-and-wait, then issues the takeoff clearance ~5 s later once it's scanned final.
+4. **Hold short → cleared for takeoff (auto, v1.4.0)** — at the hold line. No second call needed: Tower acks with line-up-and-wait, then issues the takeoff clearance 15-20 s later once it's scanned final.
    - Pilot: *"Al Minhad Tower, Raider 1, holding short runway 27"*
    - ATC (TX1, immediate): *"Raider 1, Al Minhad Tower, runway two seven, line up and wait"*
-   - ATC (TX2, T+5 s): *"Raider 1, Al Minhad Tower, wind two seven zero at one zero, runway two seven, cleared for takeoff. Report airborne when clear."*
+   - ATC (TX2, T+15-20 s): *"Raider 1, Al Minhad Tower, wind two seven zero at one zero, runway two seven, cleared for takeoff. Report airborne when clear."*
    - Triggers: `holding short` · `hold short` · `short of runway` · `at the hold`
-   - If a new inbound shows up inside the 5 s gap, the auto-release skips silently and the proactive monitor picks it up once the field clears. If you're inside the 60 s departure-spacing window, you'll hear *"…departure spacing in forty five seconds"* instead — wait, don't re-ask.
+   - If a new inbound shows up inside the 15-20 s gap, the auto-release skips silently and the proactive monitor picks it up once the field clears. If you're inside the 60 s departure-spacing window, you'll hear *"…departure spacing in forty five seconds"* instead — wait, don't re-ask.
    - **Manual path still works** (skip the hold-short, or nudge if held): *"…request takeoff"* / *"…ready for departure"* — Tower clears the same way. Triggers: `request takeoff` · `request departure` · `ready for departure` · `ready for takeoff` · `lineup`.
 
 5. **Departure release** — once airborne and clear of pattern.

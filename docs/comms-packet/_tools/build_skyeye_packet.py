@@ -1293,7 +1293,7 @@ def c16_tower_departure():
         ("", "Reply: taxi to runway NN, altimeter, hold short."),
         ("HOLDING SHORT", "Minhad Tower, Raider 1, holding short."),
         ("", "Reply: line up and wait."),
-        ("+ 5 s", "Reply: wind, runway, cleared for takeoff."),
+        ("+ 15-20 s", "Reply: wind, runway, cleared for takeoff."),
         ("AIRBORNE", "Minhad Tower, Raider 1, airborne."),
         ("", "Reply: angels N, expect handoff at seven DME."),
         ("7 MILES", "The tower calls you - you say nothing."),
