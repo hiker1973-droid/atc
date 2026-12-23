@@ -98,7 +98,11 @@ func isDepartureClearCall(lower string) bool {
 //
 // "You're in Marshall, Raider 319, platform" (Night 2026-10-25 14:35:56) was
 // dropped: the apostrophe splits off "re", now a filler too.
-var marshalAddressRe = regexp.MustCompile(`(?i)^\W*(?:(?:union|unit|onion|junior|senior|here|hear|in|inner|leader|you|your|re|youre|to|there|did|either|ma|the|hey|uh|um|okay|ok|and|so|need)\W+){0,3}marshall?\b\W*`)
+//
+// "Unity, Marshall Raider 301, marking moms 360 for 22" and "You know Marshal,
+// Raider 3-0-1 inbound" (Day 2026-12-22 21:04) were both dropped, so the jet
+// never got its marking mom's answer.
+var marshalAddressRe = regexp.MustCompile(`(?i)^\W*(?:(?:union|unit|unity|onion|junior|senior|here|hear|in|inner|leader|you|your|re|youre|know|to|there|did|either|ma|the|hey|uh|um|okay|ok|and|so|need)\W+){0,3}marshall?\b\W*`)
 
 // unaddressedStackCallsign accepts one call that skips the address: a
 // callsign-led "Raider 312, established, angels 2, entry point 3, state 6.5"

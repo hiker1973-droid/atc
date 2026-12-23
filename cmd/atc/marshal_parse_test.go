@@ -405,3 +405,36 @@ func TestDeckbossCallsignFlown20261020(t *testing.T) {
 		}
 	}
 }
+
+// Day 2026-12-22 21:03-21:04, Raider 301: "Union" came out as "Unity" and "You
+// know", and all three calls were dropped as "not addressed to Marshal".
+func TestMarshalCallsFlown20261222(t *testing.T) {
+	cases := []struct {
+		text   string
+		intent marshalIntent
+		check  bool
+	}{
+		{"Unity, Marshall Raider 301, marking moms 360 for 22.", marshalMarkingMom, true},
+		{"You know, Marshall 301, 306 for 30.", marshalNone, false},
+		{"You know Marshal, Raider 3-0-1 inbound.", marshalNone, false},
+	}
+	for _, tc := range cases {
+		if _, ok := splitMarshalAddress(tc.text); !ok {
+			t.Errorf("address not recognised: %q", tc.text)
+		}
+		if !tc.check {
+			continue
+		}
+		if cs := marshalCallsignFromText(tc.text); cs != "Raider 301" {
+			t.Errorf("callsign = %q, want Raider 301: %q", cs, tc.text)
+		}
+		lower := strings.ToLower(tc.text)
+		if got := classifyMarshalCall(lower, extractFuelStateMarshal(lower)); got != tc.intent {
+			t.Errorf("%q: intent = %d, want %d", tc.text, got, tc.intent)
+		}
+	}
+	// Marshal's own TX must still fail the address test.
+	if _, ok := splitMarshalAddress("Raider 301, Union Marshal, reading you loud and clear."); ok {
+		t.Error("echo accepted as a pilot call")
+	}
+}
