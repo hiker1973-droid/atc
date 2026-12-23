@@ -126,12 +126,30 @@ func unaddressedStackCallsign(text string) string {
 // splitMarshalAddress reports whether text opens with the Marshal address and
 // returns what follows it.
 func splitMarshalAddress(text string) (rest string, ok bool) {
-	loc := marshalAddressRe.FindStringIndex(text)
+	if loc := marshalAddressRe.FindStringIndex(text); loc != nil {
+		return text[loc[1]:], true
+	}
+	// The word "Marshal" is the address; whatever Whisper made of "Union" in
+	// front of it does not matter (operator 2026-12-22: "just have it respond
+	// to Marshal and not Union Marshal"). Our own TX opens with the callsign -
+	// "<callsign>, Union Marshal, ..." - so a lead that holds a digit, a spoken
+	// number or a squadron callsign is still the echo.
+	loc := looseMarshalRe.FindStringSubmatchIndex(text)
 	if loc == nil {
+		return "", false
+	}
+	lead := strings.ToLower(normalizeCallsignLocal(text[loc[2]:loc[3]]))
+	if looseLeadEchoRe.MatchString(lead) {
 		return "", false
 	}
 	return text[loc[1]:], true
 }
+
+// looseMarshalRe: up to three words of anything, then "Marshal".
+var looseMarshalRe = regexp.MustCompile(`(?i)^\W*((?:[a-z']+\W+){0,3})marshall?\b\W*`)
+
+// looseLeadEchoRe marks a lead that is a callsign rather than a garbled "Union".
+var looseLeadEchoRe = regexp.MustCompile(`\d|\b(?:raider|venom|flight|zero|one|two|three|four|five|six|seven|eight|nine|niner)\b`)
 
 // callsignTokenRe finds a "<word> <number>" callsign — "Raider 331",
 // "Raider033", "Venom 2-1-2".

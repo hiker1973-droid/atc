@@ -438,3 +438,40 @@ func TestMarshalCallsFlown20261222(t *testing.T) {
 		t.Error("echo accepted as a pilot call")
 	}
 }
+
+// Operator 2026-12-22: "just have it respond to Marshal and not Union Marshal" -
+// any garble of "Union" ahead of the word Marshal is the address.
+func TestMarshalAddressAnyLead(t *testing.T) {
+	calls := []string{
+		"Marshal, Raider 301, marking moms 360 for 22, angels 12, state 7.2.",
+		"Humor Marshall, Raider 301, marking moms 360 for 22.",
+		"Eunice Marshal Raider 301, see you at 10.",
+		"Yeah, opinion Marshall, Raider 301 commencing.",
+		"Community Marshal, 301, radio check.",
+	}
+	for _, c := range calls {
+		if _, ok := splitMarshalAddress(c); !ok {
+			t.Errorf("address not recognised: %q", c)
+		}
+		if cs := marshalCallsignFromText(c); cs != "Raider 301" {
+			t.Errorf("callsign = %q, want Raider 301: %q", cs, c)
+		}
+	}
+	echoes := []string{
+		"Raider 301, Union Marshal, reading you loud and clear.",
+		"Radar 301, Humor Marshall, copy state 7.2.",
+		"Raider, Union Marshal, five by five, go ahead.",
+		"Reader three zero one, Marshal, signal Charlie.",
+		"Raider 302 flight, Union Marshal, copy state 6.2.",
+		"They said contact Marshal on button four.",
+	}
+	for _, e := range echoes[:5] {
+		if _, ok := splitMarshalAddress(e); ok {
+			t.Errorf("echo accepted as a pilot call: %q", e)
+		}
+	}
+	// Chatter that names Marshal mid-sentence carries no callsign: not answered.
+	if cs := marshalCallsignFromText(echoes[5]); cs != "" {
+		t.Errorf("chatter produced callsign %q", cs)
+	}
+}
