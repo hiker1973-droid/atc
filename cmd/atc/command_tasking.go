@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"math"
 	"math/rand"
 	"strings"
 	"sync"
@@ -26,6 +27,7 @@ type taskingTarget struct {
 	IPPos   orb.Point // lon, lat
 	TgtPos  orb.Point // lon, lat
 	MagVar  float64   // east, degrees, at the target
+	Conv    float64   // grid convergence at the target: true minus map-grid bearing, degrees (0 = not applied)
 	RunIn   int       // line 2, magnetic
 	FAHLow  int       // final attack heading window, magnetic, clockwise low to high
 	FAHHigh int
@@ -49,20 +51,20 @@ type taskingTarget struct {
 // converted by DCS's terrain module. Regenerate, do not hand-edit.
 var caucasusTaskingTargets = []taskingTarget{
 	{IP: "Falcon", Number: 1, Name: "Valley Road Bridge", Control: "type 2", Sector: "Kuban Valley",
-		IPPos: orb.Point{41.898726, 43.753326}, TgtPos: orb.Point{41.887660, 43.897790}, MagVar: 7.64,
-		RunIn: 349, FAHLow: 329, FAHHigh: 9, ElevFt: 2615, Egress: "angels 15"},
+		IPPos: orb.Point{41.898726, 43.753326}, TgtPos: orb.Point{41.887660, 43.897790}, MagVar: 7.64, Conv: 6.20,
+		RunIn: 343, FAHLow: 323, FAHHigh: 3, ElevFt: 2615, Egress: "angels 15"},
 	{IP: "Granite", Number: 2, Name: "Artillery Park", Control: "type 1", Sector: "Kuban Valley",
-		IPPos: orb.Point{41.757882, 44.061294}, TgtPos: orb.Point{41.891173, 43.951915}, MagVar: 7.66,
-		RunIn: 131, FAHLow: 111, FAHHigh: 151, ElevFt: 2375, Egress: "angels 14"},
+		IPPos: orb.Point{41.757882, 44.061294}, TgtPos: orb.Point{41.891173, 43.951915}, MagVar: 7.66, Conv: 6.21,
+		RunIn: 125, FAHLow: 105, FAHHigh: 145, ElevFt: 2375, Egress: "angels 14"},
 	{IP: "Hammer", Number: 3, Name: "Kuban Rail Bridge", Control: "type 1", Sector: "Kuban Valley",
-		IPPos: orb.Point{42.181234, 44.054785}, TgtPos: orb.Point{41.975988, 44.073047}, MagVar: 7.70,
-		RunIn: 269, FAHLow: 249, FAHHigh: 289, ElevFt: 2080, Egress: "angels 13"},
+		IPPos: orb.Point{42.181234, 44.054785}, TgtPos: orb.Point{41.975988, 44.073047}, MagVar: 7.70, Conv: 6.44,
+		RunIn: 263, FAHLow: 243, FAHHigh: 283, ElevFt: 2080, Egress: "angels 13"},
 	{IP: "Indigo", Number: 4, Name: "Fuel Depot", Control: "type 2", Sector: "Cherkessk",
-		IPPos: orb.Point{42.277286, 44.109959}, TgtPos: orb.Point{42.114918, 44.190645}, MagVar: 7.75,
-		RunIn: 297, FAHLow: 277, FAHHigh: 317, ElevFt: 2110, Egress: "angels 14"},
+		IPPos: orb.Point{42.277286, 44.109959}, TgtPos: orb.Point{42.114918, 44.190645}, MagVar: 7.75, Conv: 6.58,
+		RunIn: 290, FAHLow: 270, FAHHigh: 310, ElevFt: 2110, Egress: "angels 14"},
 	{IP: "Javelin", Number: 5, Name: "Command Post", Control: "type 2", Sector: "Cherkessk",
-		IPPos: orb.Point{42.020807, 44.472706}, TgtPos: orb.Point{41.980892, 44.336361}, MagVar: 7.79,
-		RunIn: 184, FAHLow: 164, FAHHigh: 204, ElevFt: 1510, Egress: "angels 13"},
+		IPPos: orb.Point{42.020807, 44.472706}, TgtPos: orb.Point{41.980892, 44.336361}, MagVar: 7.79, Conv: 6.30,
+		RunIn: 178, FAHLow: 158, FAHHigh: 198, ElevFt: 1510, Egress: "angels 13"},
 }
 
 // taskingTargetsForMap returns the tasking set for a theatre, nil where the
@@ -432,3 +434,13 @@ func sectorTargets(all []taskingTarget, sector string) []taskingTarget {
 	}
 	return out
 }
+
+// DCS magnetic is the map GRID bearing minus variation (Senaki 088/268, the localizers and the
+// Tacview Heading field all agree), not true minus variation. Bearings worked out from lat/lon are
+// true, so the convergence comes off first; the jet's Tacview heading is already on the grid.
+
+// gridBearing takes a true (lat/lon) bearing near the target to map-grid north.
+func (t taskingTarget) gridBearing(trueBrg float64) float64 { return math.Mod(trueBrg-t.Conv+720, 360) }
+
+// magBearing takes a true (lat/lon) bearing near the target to what the jet's HSI shows.
+func (t taskingTarget) magBearing(trueBrg float64) float64 { return toMagnetic(trueBrg, t.MagVar+t.Conv) }

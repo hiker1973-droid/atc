@@ -58,12 +58,12 @@ func TestJTACDirectAttack(t *testing.T) {
 	b, _ := newJTACBoard(t)
 	tgt := caucasusTaskingTargets[0]
 	pic := &fakePicture{}
-	pic.place(tgt.TgtPos, 169, 20, 349)
+	pic.place(tgt.TgtPos, 163, 20, 343)
 	got := b.JTACResponse("Hitman 1-1, Raider 11, request direct attack", "Raider 11", hitman, pic)
 	if !strings.Contains(got, "permission granted, direct attack. Target 1,") || !strings.HasSuffix(got, "Call in hot.") || strings.Contains(got, "line 1") {
 		t.Fatalf("direct attack = %q", got)
 	}
-	pic.place(tgt.TgtPos, 169, 5, 349)
+	pic.place(tgt.TgtPos, 163, 5, 343)
 	if got := b.JTACResponse("Hitman, Raider 11, in hot", "Raider 11", hitman, pic); got != "Raider 11, Hitman one one, cleared hot." {
 		t.Errorf("in hot after direct attack = %q", got)
 	}
@@ -159,9 +159,9 @@ func TestJTACBDAEarlyRequestStandby(t *testing.T) {
 	b, clock := newJTACBoard(t)
 	tgt := caucasusTaskingTargets[0]
 	pic := &fakePicture{}
-	pic.place(tgt.TgtPos, 169, 20, 349)
+	pic.place(tgt.TgtPos, 163, 20, 343)
 	b.JTACResponse("Hitman 1-1, Raider 11, request direct attack", "Raider 11", hitman, pic)
-	pic.place(tgt.TgtPos, 169, 5, 349)
+	pic.place(tgt.TgtPos, 163, 5, 343)
 	b.JTACResponse("Hitman 1-1, Raider 11, in hot", "Raider 11", hitman, pic)
 	*clock = clock.Add(60 * time.Second)
 	got := b.JTACResponse("Hitman 1-1, Raider 11, request BDA", "Raider 11", hitman, pic)
@@ -317,7 +317,7 @@ func TestJTACInCallFarOutGetsHeading(t *testing.T) {
 	pic := &fakePicture{}
 	b.JTACResponse("Hitman, Raider 11, checking in", "Raider 11", hitman, pic)
 	readBackAll(b, "Raider 11", pic)
-	pic.place(tgt.TgtPos, 169, 11, 61)
+	pic.place(tgt.TgtPos, 163, 11, 61)
 	got := b.JTACResponse("Hitman, Raider 11, in from the south", "Raider 11", hitman, pic)
 	if !strings.Contains(got, "cleared hot") || !strings.Contains(got, "Final attack heading") {
 		t.Errorf("far-out off-heading in call = %q, want cleared hot with the heading", got)

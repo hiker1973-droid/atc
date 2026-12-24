@@ -430,7 +430,7 @@ func (b *taskingBoard) offTargetBDA(cur *taskingAssignment, t taskingTarget, imp
 	}
 	if where == "" {
 		brg, nm := bearingRangeFromRef(t.TgtPos, mean[0], mean[1])
-		where = fmt.Sprintf("%d miles %s of target %d", int(nm+0.5), spokenBearing(toMagnetic(brg, t.MagVar)), t.Number)
+		where = fmt.Sprintf("%d miles %s of target %d", int(nm+0.5), spokenBearing(t.magBearing(brg)), t.Number)
 	}
 	return fmt.Sprintf("BDA. Your weapons impacted %s. No effect on target %d. Re-attack target %d, report IP inbound from %s.",
 		where, t.Number, t.Number, t.IP)

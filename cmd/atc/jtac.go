@@ -287,7 +287,7 @@ func (b *taskingBoard) JTACResponse(text, callsign, name string, pic jtacPicture
 		resp := say("permission granted, direct attack. Target %d, %s.", t.Number, what)
 		if pos, _, ok := pic.Contact(callsign); ok {
 			brg, nm := bearingRangeFromRef(pos, t.TgtPos[0], t.TgtPos[1])
-			resp += fmt.Sprintf(" Target bears %s for %d.", spokenBearing(toMagnetic(brg, t.MagVar)), int(nm+0.5))
+			resp += fmt.Sprintf(" Target bears %s for %d.", spokenBearing(t.magBearing(brg)), int(nm+0.5))
 		}
 		log.Info().Str("callsign", callsign).Int("target", t.Number).Msg("JTAC: direct attack approved, 9-line skipped")
 		resp += " Attack heading " + spokenBearing(float64(t.FAHLow)) + " to " + spokenBearing(float64(t.FAHHigh)) + "."
@@ -296,7 +296,7 @@ func (b *taskingBoard) JTACResponse(text, callsign, name string, pic jtacPicture
 		// say it now, not as an abort five miles out.
 		if pos, _, ok := pic.Contact(callsign); ok {
 			brg, _ := bearingRangeFromRef(pos, t.TgtPos[0], t.TgtPos[1])
-			if !inWindow(toMagnetic(brg, t.MagVar), float64(t.FAHLow), float64(t.FAHHigh), 90) {
+			if !inWindow(t.magBearing(brg), float64(t.FAHLow), float64(t.FAHHigh), 90) {
 				resp += " You are on the wrong side. Set up for the attack heading before you call in."
 			}
 		}
@@ -354,7 +354,7 @@ func (b *taskingBoard) JTACResponse(text, callsign, name string, pic jtacPicture
 		resp := intro + " " + briefBlock(t, 1)
 		if pos, _, ok := pic.Contact(callsign); ok {
 			if brg, nm := bearingRangeFromRef(pos, t.IPPos[0], t.IPPos[1]); nm > jtacIPNearNm {
-				resp += fmt.Sprintf(" %s bears %s for %d.", t.IP, spokenBearing(toMagnetic(brg, t.MagVar)), int(nm+0.5))
+				resp += fmt.Sprintf(" %s bears %s for %d.", t.IP, spokenBearing(t.magBearing(brg)), int(nm+0.5))
 			}
 		}
 		return resp
@@ -464,7 +464,7 @@ func (b *taskingBoard) JTACResponse(text, callsign, name string, pic jtacPicture
 		if pos, _, ok := pic.Contact(callsign); ok {
 			if brgIP, nmIP := bearingRangeFromRef(pos, t.IPPos[0], t.IPPos[1]); nmIP > jtacIPInboundNm {
 				return say("negative, you are not at %s. %s bears %s for %d. Report established.",
-					t.IP, t.IP, spokenBearing(toMagnetic(brgIP, t.MagVar)), int(nmIP+0.5))
+					t.IP, t.IP, spokenBearing(t.magBearing(brgIP)), int(nmIP+0.5))
 			}
 		}
 		cur.stage = jtacInbound
@@ -479,18 +479,18 @@ func (b *taskingBoard) JTACResponse(text, callsign, name string, pic jtacPicture
 			if nmIP > jtacIPInboundNm {
 				log.Info().Str("callsign", callsign).Float64("ipNm", nmIP).Msg("JTAC: IP inbound refused, not at the IP")
 				return say("negative, you are not at %s. %s bears %s for %d. Report IP inbound from %s.",
-					t.IP, t.IP, spokenBearing(toMagnetic(brgIP, t.MagVar)), int(nmIP+0.5), t.IP)
+					t.IP, t.IP, spokenBearing(t.magBearing(brgIP)), int(nmIP+0.5), t.IP)
 			}
 			// Accepted up to 20 nm out, which can be well off the run-in line:
 			// on 2026-10-15 Raider 302 ran in on 109 for Brick's 169 and was
 			// aborted at the in call. Tell him the run-in up front.
-			if magT := toMagnetic(brgT, t.MagVar); !inWindow(magT, float64(t.FAHLow), float64(t.FAHHigh), jtacWatchSlackDeg) {
+			if magT := t.magBearing(brgT); !inWindow(magT, float64(t.FAHLow), float64(t.FAHHigh), jtacWatchSlackDeg) {
 				cur.stage = jtacInbound
 				return say("continue. Run in heading %s from %s.", spokenBearing(float64(t.RunIn)), t.IP)
 			}
-			if angleDiff(hdg, brgT) > jtacInboundTolDeg {
+			if angleDiff(hdg, t.gridBearing(brgT)) > jtacInboundTolDeg {
 				cur.stage = jtacInbound
-				return say("continue. Check heading, target bears %s.", spokenBearing(toMagnetic(brgT, t.MagVar)))
+				return say("continue. Check heading, target bears %s.", spokenBearing(t.magBearing(brgT)))
 			}
 		}
 		cur.stage = jtacInbound
@@ -594,7 +594,7 @@ func (b *taskingBoard) jtacWatch(name string, pic jtacPicture) []string {
 			continue
 		}
 		mag := toMagnetic(hdg, t.MagVar)
-		if nm > jtacWatchHdgNm || inWindow(mag, float64(t.FAHLow), float64(t.FAHHigh), jtacWatchSlackDeg) || angleDiff(hdg, brgT) > jtacWatchNoseDeg {
+		if nm > jtacWatchHdgNm || inWindow(mag, float64(t.FAHLow), float64(t.FAHHigh), jtacWatchSlackDeg) || angleDiff(hdg, t.gridBearing(brgT)) > jtacWatchNoseDeg {
 			cur.offAxis = 0
 			continue
 		}

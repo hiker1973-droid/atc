@@ -36,10 +36,11 @@ func (f *fakePicture) Impacts(since time.Time) []tacviewImpact {
 }
 
 // place puts the jet nm miles from ref on magnetic bearing brgMag (from ref),
-// heading hdgMag, using target 1's variation.
+// heading hdgMag, using target 1's variation. The position is true (lat/lon), so target 1's grid
+// convergence is added; the heading is Tacview's, already off map-grid north.
 func (f *fakePicture) place(ref orb.Point, brgMag, nm, hdgMag float64) {
 	const mv = 7.21
-	b := (brgMag + mv) * math.Pi / 180
+	b := (brgMag + mv + caucasusTaskingTargets[0].Conv) * math.Pi / 180
 	lat := ref[1] + nm*math.Cos(b)/60
 	lon := ref[0] + nm*math.Sin(b)/(60*math.Cos(ref[1]*math.Pi/180))
 	f.pos, f.hdgTrue, f.have = orb.Point{lon, lat}, math.Mod(hdgMag+mv, 360), true
@@ -104,12 +105,12 @@ func TestJTACFullRun(t *testing.T) {
 
 	pic.place(tgt.IPPos, 0, 1, 90) // at Falcon
 	got := b.JTACResponse("Hitman 1-1, Raider 11, checking in", "Raider 11", hitman, pic)
-	if want := "Raider 11, Hitman one one, target 1, Valley Road Bridge. line 1, IP Falcon. line 2, heading three-four-niner. line 3, distance eight point seven miles. Read back."; got != want {
+	if want := "Raider 11, Hitman one one, target 1, Valley Road Bridge. line 1, IP Falcon. line 2, heading three-four-three. line 3, distance eight point seven miles. Read back."; got != want {
 		t.Errorf("check-in = %q, want %q", got, want)
 	}
 
 	// Our own brief heard back must not pass as the readback.
-	if got := b.JTACResponse("Raider 11, Hitman 1-1, target 1, Valley Road Bridge. line 1, IP Falcon. line 2, heading three-four-niner.", "Raider 11", hitman, pic); got != "" {
+	if got := b.JTACResponse("Raider 11, Hitman 1-1, target 1, Valley Road Bridge. line 1, IP Falcon. line 2, heading three-four-three.", "Raider 11", hitman, pic); got != "" {
 		t.Errorf("echoed brief = %q, want no reply", got)
 	}
 
@@ -147,13 +148,13 @@ func TestJTACFullRun(t *testing.T) {
 		t.Errorf("confirmed = %q", got)
 	}
 
-	pic.place(tgt.IPPos, 0, 1, 349)
+	pic.place(tgt.IPPos, 0, 1, 343)
 	if got := b.JTACResponse("Hitman, Raider 11, IP inbound", "Raider 11", hitman, pic); got != "Raider 11, Hitman one one, continue." {
 		t.Errorf("IP inbound = %q", got)
 	}
 
 	// 5 nm short of the target on the run-in (target bears 329 = jet is on 149 from it).
-	pic.place(tgt.TgtPos, 169, 5, 349)
+	pic.place(tgt.TgtPos, 163, 5, 343)
 	if got := b.JTACResponse("Hitman, Raider 11, in from the southeast", "Raider 11", hitman, pic); got != "Raider 11, Hitman one one, cleared hot." {
 		t.Errorf("in call = %q", got)
 	}
@@ -166,7 +167,7 @@ func TestJTACFullRun(t *testing.T) {
 		t.Errorf("rifle = %q", got)
 	}
 
-	pic.place(tgt.TgtPos, 169, 1, 200)
+	pic.place(tgt.TgtPos, 163, 1, 200)
 	if got := b.JTACResponse("Hitman, Raider 11, off", "Raider 11", hitman, pic); !strings.Contains(got, "copy off. Egress back to Falcon, angels 15.") {
 		t.Errorf("off = %q", got)
 	}
@@ -236,7 +237,7 @@ func TestJTACSecondInboundIsTheInCall(t *testing.T) {
 	tgt := caucasusTaskingTargets[0]
 	pic := &fakePicture{}
 	b.Response("Command, Raider 11, request tasking", "Raider 11", "Command")
-	pic.place(tgt.IPPos, 0, 1, 349)
+	pic.place(tgt.IPPos, 0, 1, 343)
 	b.JTACResponse("Hitman 1-1, Raider 11, checking in", "Raider 11", hitman, pic)
 	readBackAll(b, "Raider 11", pic)
 	if got := b.JTACResponse("Hitman, Raider 11, IP inbound", "Raider 11", hitman, pic); got != "Raider 11, Hitman one one, continue." {
@@ -245,7 +246,7 @@ func TestJTACSecondInboundIsTheInCall(t *testing.T) {
 	if got := b.JTACResponse("Hitman, Raider 11, IP inbound", "Raider 11", hitman, pic); got != "Raider 11, Hitman one one, continue." {
 		t.Errorf("repeated IP inbound = %q, want continue", got)
 	}
-	pic.place(tgt.TgtPos, 169, 5, 349) // on the run-in, 5 nm out
+	pic.place(tgt.TgtPos, 163, 5, 343) // on the run-in, 5 nm out
 	if got := b.JTACResponse("Hitman 1-1, Raider 11, inbound", "Raider 11", hitman, pic); got != "Raider 11, Hitman one one, cleared hot." {
 		t.Errorf("second inbound = %q, want cleared hot", got)
 	}
@@ -255,14 +256,14 @@ func TestJTACSecondInboundIsTheInCall(t *testing.T) {
 // 169 with the jet on 109, 2026-10-15 16:10-16:12).
 func TestJTACIPInboundOffAxisGetsRunIn(t *testing.T) {
 	b, _ := newJTACBoard(t)
-	tgt := caucasusTaskingTargets[0] // Falcon, run-in 349, window 329-009
+	tgt := caucasusTaskingTargets[0] // Falcon, run-in 343, window 323-003
 	pic := &fakePicture{}
 	b.Response("Command, Raider 11, request tasking", "Raider 11", "Command")
-	pic.place(tgt.IPPos, 0, 1, 349)
+	pic.place(tgt.IPPos, 0, 1, 343)
 	b.JTACResponse("Hitman 1-1, Raider 11, checking in", "Raider 11", hitman, pic)
 	readBackAll(b, "Raider 11", pic)
 	pic.place(tgt.TgtPos, 240, 8, 60) // west of the target: it bears ~060
-	if got := b.JTACResponse("Hitman, Raider 11, IP inbound", "Raider 11", hitman, pic); got != "Raider 11, Hitman one one, continue. Run in heading three-four-niner from Falcon." {
+	if got := b.JTACResponse("Hitman, Raider 11, IP inbound", "Raider 11", hitman, pic); got != "Raider 11, Hitman one one, continue. Run in heading three-four-three from Falcon." {
 		t.Errorf("off-axis IP inbound = %q", got)
 	}
 }
@@ -281,7 +282,7 @@ func TestJTACInOutsideWindowAborts(t *testing.T) {
 		t.Errorf("in call outside window = %q, want abort", got)
 	}
 	// After the wave-off the flight goes round again from the IP.
-	pic.place(tgt.TgtPos, 169, 5, 355)
+	pic.place(tgt.TgtPos, 163, 5, 355)
 	if got := b.JTACResponse("Hitman, Raider 11, in from the southeast", "Raider 11", hitman, pic); got != "Raider 11, Hitman one one, cleared hot." {
 		t.Errorf("re-attack in call = %q", got)
 	}
@@ -341,7 +342,7 @@ func clearedFlight(t *testing.T) (*taskingBoard, *fakePicture) {
 	pic := &fakePicture{}
 	b.JTACResponse("Hitman, Raider 11, checking in", "Raider 11", hitman, pic)
 	readBackAll(b, "Raider 11", pic)
-	pic.place(tgt.TgtPos, 169, 6, 349)
+	pic.place(tgt.TgtPos, 163, 6, 343)
 	if got := b.JTACResponse("Hitman, Raider 11, in from the southeast", "Raider 11", hitman, pic); !strings.Contains(got, "cleared hot") {
 		t.Fatalf("setup in call = %q", got)
 	}
@@ -353,7 +354,7 @@ func clearedFlight(t *testing.T) (*taskingBoard, *fakePicture) {
 func TestJTACWatchAbortsOffAxisRun(t *testing.T) {
 	b, pic := clearedFlight(t)
 	tgt := caucasusTaskingTargets[0]
-	// 5 nm east of the target, nose on it: heading 270, outside 309-349 + 10.
+	// 5 nm east of the target, nose on it: heading 270, outside 303-343 + 10.
 	pic.place(tgt.TgtPos, 90, 5, 270)
 	for i := 0; i < jtacWatchSamples-1; i++ {
 		if out := b.jtacWatch(hitman, pic); len(out) != 0 {
@@ -373,7 +374,7 @@ func TestJTACWatchAbortsOffAxisRun(t *testing.T) {
 func TestJTACWatchIgnoresPullOffAndRelease(t *testing.T) {
 	b, pic := clearedFlight(t)
 	tgt := caucasusTaskingTargets[0]
-	pic.place(tgt.TgtPos, 169, 4, 60) // turning away hard
+	pic.place(tgt.TgtPos, 163, 4, 60) // turning away hard
 	for i := 0; i < 3; i++ {
 		if out := b.jtacWatch(hitman, pic); len(out) != 0 {
 			t.Fatalf("pull-off aborted: %v", out)
@@ -775,7 +776,7 @@ func TestJTACInCallFarOutLooseHeading(t *testing.T) {
 	pic := &fakePicture{}
 	b.JTACResponse("Hitman, Raider 11, checking in", "Raider 11", hitman, pic)
 	readBackAll(b, "Raider 11", pic)
-	pic.place(tgt.TgtPos, 169, 11, 61) // 11 nm out, 90 deg off
+	pic.place(tgt.TgtPos, 163, 11, 61) // 11 nm out, 90 deg off
 	if got := b.JTACResponse("Hitman, Raider 11, in from the south", "Raider 11", hitman, pic); !strings.Contains(got, "cleared hot") {
 		t.Errorf("far-out in call = %q, want cleared hot", got)
 	}
