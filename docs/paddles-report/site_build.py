@@ -248,13 +248,16 @@ def build_pilot(want, ctx, days, force, out):
             when(last_trap["t"]), img, pfile[id(last_trap)])) if last_trap else "")
 
     # ---- traps
+    days_flown = {p["t"].date().isoformat() for p in logged}
+    tracks = pc.read_logged(days_flown, "Paddles: pass pattern", "pattern")
+    fire = lambda p: " <span title='Shit hot break'>&#128293;</span>" if p.get("rig") and pc.hot_break(p, pc.match(p, tracks)) is not None else ""   # the pass card's rule
     rows = []
     for p in reversed(plist):
         g = (p.get("pattern") or {}).get("groove")
         kind = {"trap": "trap", "bolter": "bolter", "wave off": "wo"}[p["outcome"]]
-        cells = "<td class='nw'>%s</td><td>%s</td><td>%s</td><td class='nw'>%s %s</td><td class='n nw'>%s</td><td>%s</td><td class='nw'>%s</td><td class='c'>%s</td>" % (
+        cells = "<td class='nw'>%s</td><td>%s</td><td>%s</td><td class='nw'>%s %s%s</td><td class='n nw'>%s</td><td>%s</td><td class='nw'>%s</td><td class='c'>%s</td>" % (
             p["t"].strftime("%d %b %Y") if p.get("manual") else when(p["t"]), esc(p.get("rig") or "-"), esc(p.get("case") or ("III" if p.get("case3") else "-")),
-            pr.pill(p, " s"), esc(pr.RESULT[p["outcome"]]), esc(pr.grade_text(p)), p.get("wire") or "-", ("%.0f s" % g[0]) if g else "-",
+            pr.pill(p, " s"), esc(pr.RESULT[p["outcome"]]), fire(p), esc(pr.grade_text(p)), p.get("wire") or "-", ("%.0f s" % g[0]) if g else "-",
             "<span class='mu'>imported from the old board</span>" if p.get("manual") else esc(p.get("comments") or ""))
         if id(p) not in pfile:
             rows.append("<tr data-k='%s' class='plain'>%s</tr>" % (kind, cells))
@@ -270,7 +273,7 @@ def build_pilot(want, ctx, days, force, out):
         rows.append("<tr class='row' data-k='%s' id='p%s'>%s</tr><tr class='det'><td colspan='8'>%s</td></tr>" % (kind, p["t"].strftime("%Y%m%d%H%M%S"), cells, "".join(det)))
     traps = """<p class="solobar"><a class="btn" href="#traps">Show all passes</a></p><div class="chips"><button data-k="all" class="on">All %d</button><button data-k="trap">Traps %d</button><button data-k="bolter">Bolters %d</button><button data-k="wo">Wave-offs %d</button></div>
 <div class="tw"><table><tr><th>Date</th><th>Server</th><th>Case</th><th>Result</th><th>Grade</th><th>Wire</th><th>Groove</th><th>LSO remark</th></tr>%s</table></div>
-<p class="m"><span class="listnote">Click a pass for its card. </span><b>Reading the remark:</b> LUL lined up left, LUR lined up right, LO low, H high, F fast, SLO slow; X at the start, IM in the middle, IC in close, AR at the ramp. (Brackets) mean a little; [BC] means no ball call was heard.</p>""" % (
+<p class="m"><span class="listnote">Click a pass for its card. </span><b>Reading the remark:</b> LUL lined up left, LUR lined up right, LO low, H high, F fast, SLO slow; X at the start, IM in the middle, IC in close, AR at the ramp. (Brackets) mean a little; [BC] means no ball call was heard. &#128293; is a shit hot break: the break started at or behind the ship, and he trapped.</p>""" % (
         len(plist), sum(1 for p in plist if p["outcome"] == "trap"), sum(1 for p in plist if p["outcome"] == "bolter"), sum(1 for p in plist if p["outcome"] == "wave off"), "".join(rows))
 
     # ---- pattern
