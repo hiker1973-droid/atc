@@ -169,13 +169,14 @@ func (t *Tracker) pattern(callsign string, end time.Time) Pattern {
 	if pt.HasNinety {
 		from = j90
 	}
-	// Abeam: downwind (within 20 degrees of reciprocal), crossing the stern.
+	// Abeam: the last time he crossed the stern going aft, to port of the
+	// ship. No heading limit: a jet that breaks at the ship turns all the way
+	// round and is still 40-50 degrees off downwind there. With one, Paddles
+	// skipped that pattern and read the abeam off a circuit flown overhead
+	// before it (Turbo 2026-12-23 and 24: "4.7 nm, 1962 ft").
 	for j := from; j > 0; j-- {
 		a, b := h[j-1], h[j]
-		if relOff(b.trackRel, 180) > 20 || relOff(a.trackRel, 180) > 20 {
-			continue
-		}
-		if a.aft <= 0 && b.aft > 0 { // downwind, the stern passes from ahead to behind him
+		if a.aft <= 0 && b.aft > 0 && b.port > 0 {
 			f := -a.aft / (b.aft - a.aft)
 			pt.AbeamNm = (a.port + f*(b.port-a.port)) / mPerNm
 			pt.AbeamFt = a.ft + f*(b.ft-a.ft)
