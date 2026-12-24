@@ -257,7 +257,7 @@ def carrier_top(sx, sy, brc=None):
     return "".join(s)
 
 
-def approach_view(pat, brc=None, wind=None, wire=None):
+def approach_view(pat, brc=None, wind=None, wire=None, hot=None):
     """The jet's last minutes round the ship, from above (ship at the left pointing left; port is down)."""
     h = SH + TH
     sx, sy, k = 330, 118, 0.08
@@ -290,7 +290,8 @@ def approach_view(pat, brc=None, wind=None, wire=None):
     if wind:
         s.append(wind_arrow(100, 468, *wind))
     ring_boxes += [(sx - 130, sy - 52, sx + 4, sy + 20)]  # the ship and its BRC label
-    s += callouts(pat, pts, ring_boxes)
+    first = max(hot - 6, 0) if hot is not None else 0  # a hot break: the notes are for that pattern, not a circuit flown before it
+    s += callouts(pat[first:], pts[first:], ring_boxes)
     s.append(text(PW - 8, 18, "approach, from above", 12, MUTED, "end"))
     return "".join(s) + "</svg>"
 
@@ -308,6 +309,30 @@ def break_index(pat):
         if all(off(i + j) > 15 for j in range(3)) and abs(pat[i][0]) < 3 * M_NM:
             return i
     return None
+
+
+SHB_MIN_KTS, SHB_MAX_FT = 280, 1000  # Turbo's two: 319 and 322 kts, 790 and 764 ft
+SHB_BOW_M, SHB_PORT_M = 300, 600  # the turn starts before he passes the bow, from over the ship's track
+
+
+def final_break(pat):
+    """Where the break into the final downwind began: the last point flown up the BRC before the last downwind. Unlike
+    break_index it is not fooled by an earlier circuit overhead (Turbo 2026-12-23: a 1,980 ft circuit, then the break)."""
+    off = lambda i: abs(math.degrees(math.atan2(pat[i + 1][1] - pat[i][1], pat[i + 1][0] - pat[i][0])))  # 180 = up the BRC, 0 = downwind
+    down = next((i for i in range(len(pat) - 2, -1, -1) if off(i) < 40), None)
+    return None if down is None else next((i for i in range(down, -1, -1) if off(i) > 165), None)
+
+
+def hot_break(p, pat):
+    """The index of a shit hot break (operator 2026-12-24, off Turbo's traps of 23 and 24 Dec), or None: a fast, low run
+    up the BRC with the break started at or astern of the ship instead of past the bow, and a trap at the end of it."""
+    if not pat or p.get("outcome") != "trap" or p.get("case") == "III":
+        return None
+    i = final_break(pat)
+    if i is None or len(pat[i]) < 4:
+        return None
+    aft, port, ft, kts = pat[i][:4]
+    return i if aft > -SHB_BOW_M and abs(port) < SHB_PORT_M and ft <= SHB_MAX_FT and kts >= SHB_MIN_KTS else None
 
 
 def _hit(a, b):
@@ -454,6 +479,8 @@ def card_html(p, label, pts, coarse, pat=None, brc=None, ctx=None, stats_line=""
     fill, ink, name = gp.COLOURS[key]
     badge = "WO" if key in ("WOFD", "WO") else ("B" if key == "B" else p["grade"] or key)
     comment = (p.get("comments") or "").strip()
+    hot = hot_break(p, pat)
+    fire = '<div class="hot">&#128293;</div>' if hot is not None else ""
     wire_pill = ('<div class="wr">%d WIRE</div>' % p["wire"]) if p.get("wire") else ""  # the wire goes on the top line, beside the grade
     model = (p.get("model") or "").replace("FA-18C_hornet", "F/A-18C").replace("_", " ")
     case = ("Case " + p["case"]) if p.get("case") else ""
@@ -481,14 +508,15 @@ body{margin:0;background:#0d1117;font-family:Arial,Helvetica,sans-serif;color:#c
 .top{display:flex;align-items:center;gap:18px;margin-bottom:10px}
 .b{min-width:96px;height:58px;line-height:58px;text-align:center;border-radius:7px;font:700 32px Arial,sans-serif;background:%s;color:%s;padding:0 14px}
 .n{font:700 28px Arial,sans-serif;color:#e6edf3}.cs{font:700 24px Arial,sans-serif;color:#fff;background:#0a8fd8;border-radius:7px;padding:8px 16px}.wr{font:700 30px Arial,sans-serif;color:#0d1117;background:#e8b400;border-radius:7px;padding:10px 16px}.logo{margin-left:auto;height:92px;width:auto;filter:drop-shadow(0 0 2px #fff) drop-shadow(0 0 5px rgba(255,255,255,.55))}
+.hot{font:48px "Segoe UI Emoji",sans-serif;line-height:58px}
 .ps{display:flex;gap:16px}.pn{flex:none;width:840px;background:#0d1117;border:1px solid #30363d;border-radius:6px;overflow:hidden}
 .tab{background:#1f6feb;color:#fff;font:700 22px Arial,sans-serif;text-align:center;padding:9px 0}
 .info{margin-top:14px;font-size:20px;line-height:1.35;color:#e6edf3}
 .ft{font:12px Arial,sans-serif;color:#8b949e;margin-top:8px}
-</style></head><body><div class="w"><div class="top"><div class="b">%s</div>%s<div class="n">%s</div>%s<img class="logo" src="%s"></div>
+</style></head><body><div class="w"><div class="top"><div class="b">%s</div>%s<div class="n">%s</div>%s%s<img class="logo" src="%s"></div>
 <div class="ps"><div class="pn"><div class="tab">Groove View</div>%s%s</div><div class="pn"><div class="tab">Approach View</div>%s</div></div>
 <div class="info"><div>%s</div></div><div class="ft">VMFA-225 Greenieboard &middot; %s</div></div></body></html>""" % (
-        fill, ink, html.escape(badge), wire_pill, html.escape(label), ("<div class=\"cs\">%s</div>" % html.escape(case.upper())) if case else "", LOGO, groove_side(pts, p.get("wire")), groove_top(pts, (p.get("pattern") or {}).get("groove", (None,))[0], wind, p.get("wire")), approach_view(pat, brc, wind, p.get("wire")), body,
+        fill, ink, html.escape(badge), wire_pill, html.escape(label), ("<div class=\"cs\">%s</div>" % html.escape(case.upper())) if case else "", fire, LOGO, groove_side(pts, p.get("wire")), groove_top(pts, (p.get("pattern") or {}).get("groove", (None,))[0], wind, p.get("wire")), approach_view(pat, brc, wind, p.get("wire"), hot), body,
         "track from Paddles" if not coarse else "coarse card")
 
 
