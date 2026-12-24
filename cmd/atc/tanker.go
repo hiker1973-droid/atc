@@ -26,6 +26,7 @@ import (
 //	"Texaco 1, Knight 1-1, flight of 2, 15 mile initial for port observation with intent to refuel"
 //	   -> "Knight 11, Texaco one one, cleared port observation, one three thousand, velocity two six zero. How much do you request?"
 //	"Knight 1-1, request 5.0"                       -> "Knight 11, Texaco, you are cleared for five thousand pounds."
+//	"Knight 1-1, full give"                         -> "Knight 11, Texaco, copy full give."
 //	"Knight 1-1, 1 mile trail for port observation" -> "Knight 11, Texaco, continue port observation."
 //	"Knight 1-1, established port observation"      -> "Knight 11, Texaco, copy. Port and starboard baskets open."
 //	"Knight 1-3, moving to starboard basket"        -> "Knight 13, Texaco, cleared starboard basket."
@@ -602,7 +603,7 @@ func (n *tankerNet) Response(text, cs string) string {
 			f.stage = tankerGiveSet
 		}
 		if amount < 0 {
-			return fmt.Sprintf("%s, %s, you are cleared for full give.", cs, n.Short)
+			return fmt.Sprintf("%s, %s, copy full give.", cs, n.Short)
 		}
 		return fmt.Sprintf("%s, %s, you are cleared for %s.", cs, n.Short, spokenThousands(amount))
 
@@ -614,7 +615,7 @@ func (n *tankerNet) Response(text, cs string) string {
 		switch { // "intent to refuel, request 5.0" in one call
 		case amount < 0:
 			f.stage = tankerGiveSet
-			return lead + " You are cleared for full give."
+			return lead + " Copy full give."
 		case amount > 0:
 			f.stage = tankerGiveSet
 			return lead + " You are cleared for " + spokenThousands(amount) + "."
@@ -675,7 +676,7 @@ func tankerCallsign(text string) string {
 	}
 	lower := strings.ToLower(cs)
 	cut := len(cs)
-	for _, v := range []string{",", " one ", " flight", " request", " intent", " checking", " established", " mile",
+	for _, v := range []string{",", " one ", " flight", " request", " full", " intent", " checking", " established", " mile",
 		" complete", " in ", " on ", " with ", " for ", " moving", " satisfied", " port", " starboard",
 		" initial", " ready", " pushing", " 15 "} {
 		if i := strings.Index(lower, v); i > 0 && i < cut {
@@ -749,7 +750,7 @@ func startTanker(ctx context.Context, apiKey string, store *tacviewPositions, cf
 		position = "Venom, moving to the boom, established pre-contact"
 	}
 	prompt := strings.Replace(cfg.Name, "-", " ", 1) + ", Knight, Raider, flight of two, 15 mile initial for port observation, " +
-		"intent to refuel, request, thousand pounds, 1 mile trail, established port observation, " + position + ", " +
+		"intent to refuel, request, thousand pounds, full give, 1 mile trail, established port observation, " + position + ", " +
 		"ready pre-contact, satisfied, moving to starboard reform, checking out, resuming navigation, pushing 282"
 	go voiceNetLoop(ctx, flagSRSAddr, cfg.FreqMHz, cfg.Name, apiKey, flagEAMPassword, cfg.Voice, flagExternalAudio,
 		prompt, nil, func(text string) (string, string) {

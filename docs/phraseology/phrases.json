@@ -925,9 +925,15 @@
  },
  {
   "role": "tanker",
+  "say": "Texaco 1-1, Raider 1-1, full give.",
+  "tower": "",
+  "want": "copy full give"
+ },
+ {
+  "role": "tanker",
   "say": "Texaco 1-1, Raider 1-1, request full.",
   "tower": "",
-  "want": "cleared for"
+  "want": "copy full give"
  },
  {
   "role": "tanker",

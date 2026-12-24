@@ -325,3 +325,26 @@ func TestTankerSideWordBetween(t *testing.T) {
 		}
 	}
 }
+
+// Operator 2026-12-24: "full give" in answer to "how much do you request?" is
+// answered "copy full give", on the baskets and the boom.
+func TestTankerFullGive(t *testing.T) {
+	for _, boom := range []bool{false, true} {
+		for _, call := range []string{
+			"Raider 302, full give.",
+			"Raider 302 full give",
+			"Texaco 1-1, Raider 302, requesting full give.",
+			"Texaco 1-1, Raider 302, request full.",
+		} {
+			tn := testTanker()
+			tn.boom = boom
+			tn.Response("Texaco 1-1, Raider 302, 15 mile initial, intent to refuel", "Raider 302")
+			runTanker(t, tn, []struct{ call, want string }{{call, "Raider 302, Texaco, copy full give."}})
+		}
+	}
+	tn := testTanker()
+	got := tn.Response("Texaco 1-1, Raider 302, intent to refuel, full give", "Raider 302")
+	if !strings.HasSuffix(got, "velocity three three six. Copy full give.") {
+		t.Errorf("combined: %q", got)
+	}
+}
