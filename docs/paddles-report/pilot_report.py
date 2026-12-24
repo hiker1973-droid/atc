@@ -74,8 +74,10 @@ def assess(recent):
     if last:
         avg = statistics.mean(last)
         rows.append(("Grade average, last %d passes" % len(last), "%.1f or better (fail below %.1f)" % STANDARD["avg"], "%.1f" % avg, band(round(avg, 1), "avg")))
-    if st["boarding"] is not None:
-        rows.append(("Boarding rate", "%d%% or better (fail below %d%%)" % STANDARD["boarding"], "%.0f%%" % st["boarding"], band(round(st["boarding"]), "boarding")))
+    # The boarding rate looks at the latest ps.BOARD_LAST attempts (traps and bolters) only (operator 2026-12-23).
+    if st["board_last"] is not None:
+        rows.append(("Boarding rate, last %d attempt%s" % (st["board_of"], "" if st["board_of"] == 1 else "s"), "%d%% or better (fail below %d%%)" % STANDARD["boarding"],
+                     "%.0f%% (%d of %d)" % (st["board_last"], st["board_traps"], st["board_of"]), band(round(st["board_last"]), "boarding")))
     share = 100.0 * cuts / st["n"] if st["n"] else 0.0
     rows.append(("Cut passes", "Under %d%% of passes (fail above %d%%)" % CUT_SHARE, "%d of %d (%.0f%%)" % (cuts, st["n"], share),
                  "PASS" if share < CUT_SHARE[0] else "NEEDS WORK" if share <= CUT_SHARE[1] else "FAIL"))

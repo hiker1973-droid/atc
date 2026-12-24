@@ -350,7 +350,7 @@ def build_pilot(want, ctx, days, force, out):
              ("Graded field landings", str(len(landings)))]
     summary = """<div class="as"><div class="ov" style="%s"><b>%s</b><span%s>Computed rating</span></div>
 <div class="tw panel"><table><tr><th>Measure</th><th>Standard</th><th>Result</th><th>Rating</th></tr>%s</table></div></div>
-<p class="m">Command only: pilots do not see this tab. The rating is the lowest of the three lines: the grade average of the last 10 passes, and the boarding rate and cut passes over every pass on record.</p>
+<p class="m">Command only: pilots do not see this tab. The rating is the lowest of the three lines: the grade average of the last 10 passes, the boarding rate over the last %d attempts (traps and bolters), and cut passes over every pass on record.</p>
 <h2>Record</h2><div class="tw"><table><tr><th></th><th>Passes</th><th>Traps</th><th>Bolters</th><th>Wave-offs</th><th>Boarding</th><th>Grade avg</th><th>3-wire</th><th>Flight time</th></tr>%s%s%s%s</table></div>
 <h2>Status</h2><div class="tw"><table>%s</table></div>
 <h2>Last ten passes, newest first</h2><div>%s</div>
@@ -361,6 +361,7 @@ def build_pilot(want, ctx, days, force, out):
 <p style="margin-top:18px"><a class="btn" href="javascript:window.print()">Print this summary</a> &nbsp; %s</p>""" % (
         pr.box_style(overall, RATING), overall, " style='color:#1a1a1a'" if overall == "NEEDS QUAL" else "",
         "".join("<tr><td class='n'>%s</td><td>%s</td><td class='n'>%s</td><td class='n' style='color:%s'>%s</td></tr>" % (m, s_, res, RATING[r], r) for m, s_, res, r in lines),
+        ps.BOARD_LAST,
         srow("Past %d days" % days, st_new, hrs_new), srow("All on record", st_all, hrs_all), srow("Day (Case I and II)", ps.stats(dayp), (0, 0, 0)), srow("Night (Case III)", ps.stats(nightp), (0, 0, 0)),
         "".join("<tr><td class='mu' style='width:230px'>%s</td><td class='n'>%s</td></tr>" % (esc(k), v) for k, v in facts),
         "".join(plink(p, cs, "../") for p in reversed(plist[-10:])), days,
@@ -461,19 +462,19 @@ def build_squadron(ctx, built, out, days):
         cur["night"] += n >= cfg["night"]
         cqc = lambda v, need: "<td class='nw'%s>%d of %d</td>" % (" style='color:#3fb950;font-weight:700'" if v >= need else "", min(v, need), need)
         rows.append(((order.index(overall), -(st["avg"] or 0)), "<tr><td class='n nw'>%s</td>%s<td>%s</td><td>%s</td>%s%s<td class='nw'>%s</td><td>%d</td><td>%d</td><td class='n' style='color:%s'>%s</td><td class='nw'>%s</td></tr>" % (
-            link(cs), rating_cell(overall), f(st["avg"], "%.1f"), f(st["boarding"], "%.0f%%"), cqc(d, cfg["day"]), cqc(n, cfg["night"]),
+            link(cs), rating_cell(overall), f(st["avg"], "%.1f"), f(st["board_last"], "%.0f%%"), cqc(d, cfg["day"]), cqc(n, cfg["night"]),
             plist[-1]["t"].strftime("%d %b %Y"), ago, n30, col, status,
             ("<a href='pilots/%s.html#summary'>Summary</a> &middot; <a href='pilots/%s/report.html'>Full report</a>" % (slug(cs), slug(cs))) if cs in built else "<span class='mu'>-</span>")))
     none = [label for cs, label, _, _ in roster if cs not in grp]
     readiness = """<div class="tiles" style="margin-top:0">%s</div>
 <div class="tw" style="margin-top:14px"><table><tr><th>Pilot</th><th>Rating</th><th>Grade avg</th><th>Boarding</th><th>CQ day</th><th>CQ night</th><th>Last pass</th><th>Days since</th><th>Passes, past %d days</th><th>Currency</th><th>Reports</th></tr>%s</table></div>
-<p class="m">Rating is the lowest of: grade average of the last 10 passes, boarding rate and cut share over every pass; a pilot with no pass in the past 30 days is NEEDS QUAL whatever the lines say. Grade avg here is all passes. Currency: Current is a pass in the past 14 days, Quiet 15 to 30 days, Lapsed more than 30. CQ counts traps since %s.</p>
+<p class="m">Rating is the lowest of: grade average of the last 10 passes, boarding rate over the last %d attempts (traps and bolters), cut share over every pass; a pilot with no pass in the past 30 days is NEEDS QUAL whatever the lines say. Grade avg here is all passes. Currency: Current is a pass in the past 14 days, Quiet 15 to 30 days, Lapsed more than 30. CQ counts traps since %s.</p>
 <p class="m"><b>On the roster with no pass on record:</b> %s.</p>""" % (
         "".join([tile(len(grp), "Pilots with passes"), tile(cur["Current"], "Current", "pass in the past 14 days"), tile(cur["Quiet"], "Quiet", "15 to 30 days"),
                  tile(cur["Lapsed"], "Lapsed", "more than 30 days"), tile(cur["day"], "CQ day complete", "%d traps" % cfg["day"]), tile(cur["night"], "CQ night complete", "%d Case III traps" % cfg["night"]),
                  tile(tally["PASS"], "Pass"), tile(tally["NEEDS WORK"], "Needs work"), tile(tally["FAIL"], "Fail"),
                  tile(tally["NEEDS QUAL"], "Needs qual", "no pass in %d days" % pr.QUAL_DAYS)]),
-        days, "".join(r for _, r in sorted(rows, key=lambda x: x[0])), dt.date.fromisoformat(cfg["since"]).strftime("%d %b %Y"),
+        days, "".join(r for _, r in sorted(rows, key=lambda x: x[0])), ps.BOARD_LAST, dt.date.fromisoformat(cfg["since"]).strftime("%d %b %Y"),
         esc(", ".join(none)) or "none")
 
     # ---- 2 squadron trend, by week (Monday)
@@ -591,7 +592,7 @@ def build_squadron(ctx, built, out, days):
             improved.append((cs, statistics.mean(new) - statistics.mean(old), "%.1f to %.1f" % (statistics.mean(old), statistics.mean(new))))
     leaders = '<p class="m" style="margin-top:0">All passes on record. A pilot needs %d passes to appear on a rate or average board.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:12px">%s</div>' % (MIN, "".join([
         board("Top grade average", "5 is a perfect pass", [(cs, st["avg"], "%d passes" % st["n"]) for cs, st in S.items() if st["n"] >= MIN and st["avg"] is not None], "%.2f"),
-        board("Best boarding rate", "traps out of traps plus bolters", [(cs, st["boarding"], "%d of %d" % (st["traps"], st["traps"] + st["bolters"])) for cs, st in S.items() if st["traps"] + st["bolters"] >= MIN], "%.0f%%"),
+        board("Best boarding rate", "traps out of the last %d traps plus bolters" % ps.BOARD_LAST, [(cs, st["board_last"], "%d of %d" % (st["board_traps"], st["board_of"])) for cs, st in S.items() if st["traps"] + st["bolters"] >= MIN], "%.0f%%"),
         board("Most 3-wires", "share of traps on the target wire", [(cs, st["three"], "%d of %d traps" % (sum(1 for p in wired(grp[cs]) if p["wire"] == 3), len(wired(grp[cs])))) for cs, st in S.items() if len(wired(grp[cs])) >= MIN], "%.0f%%"),
         board("Longest run of OK passes", "graded OK or better in a row", [(cs, streak(pl), "") for cs, pl in grp.items() if streak(pl) >= 2], "%d"),
         board("Most improved", "grade average, past %d days against before" % days, improved, "%+.2f"),

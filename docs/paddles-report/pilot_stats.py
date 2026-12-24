@@ -21,6 +21,7 @@ import greenie_post as gp
 
 CQ_FILE = os.path.join(os.path.expanduser("~"), "readback-cq.json")
 HORNET_ON_SPEED_AOA = 8.1  # degrees (pkg/lso hornetOnSpeed)
+BOARD_LAST = 20            # a pilot's boarding rate is over at most this many latest attempts
 
 
 def cq_config():
@@ -59,7 +60,13 @@ def stats(plist):
     wos = [p for p in plist if p["outcome"] == "wave off" and gp.board_key(p) != "WOFD"]
     last10 = [x for x in (gp.points(p) for p in plist[-10:]) if x is not None]
     wires = [p for p in traps if p.get("wire")]
+    # A pilot's own boarding rate looks at the latest BOARD_LAST attempts only (operator 2026-12-23: "no greater than
+    # the last 20 attempts"); an attempt is a trap or a counted bolter. "boarding" stays the rate over all of plist,
+    # for weeks, recoveries and squadron totals.
+    att = [p for p in plist if p in traps or p in bolters][-BOARD_LAST:]
+    att_traps = sum(1 for p in att if p["outcome"] == "trap")
     return {
+        "board_last": 100.0 * att_traps / len(att) if att else None, "board_traps": att_traps, "board_of": len(att),
         "n": len(plist), "traps": len(traps), "bolters": len(bolters), "wos": len(wos),
         "avg": statistics.mean(scored) if scored else None,
         "avg10": statistics.mean(last10) if last10 else None,
@@ -122,6 +129,6 @@ def pilot_line(label, plist):
     bits = ["%d passes" % s["n"]]
     if s["avg"] is not None:
         bits.append("avg %.1f%s" % (s["avg"], " (last 10: %.1f)" % s["avg10"] if s["avg10"] is not None and s["n"] > 10 else ""))
-    if s["boarding"] is not None:
-        bits.append("boarding %d%%" % round(s["boarding"]))
+    if s["board_last"] is not None:
+        bits.append("boarding %d%%%s" % (round(s["board_last"]), " (last %d)" % BOARD_LAST if s["traps"] + s["bolters"] > BOARD_LAST else ""))
     return "%s: %s, %s" % (label, ", ".join(bits), cq_text(plist))
