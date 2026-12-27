@@ -20,6 +20,7 @@ import (
 //   - no Charlie inside charlieSpacing of the last one, and
 //   - none while a jet given Charlie has not yet called commencing, unless it
 //     got it more than charlieStale ago (he never called, or the call was lost).
+//   - none while an emergency aircraft is on its way in (marshal_emergency_hold.go).
 const (
 	charlieSpacing = 60 * time.Second
 	charlieStale   = 3 * time.Minute
@@ -81,7 +82,12 @@ func watchCharlie(ctx context.Context, stack *state.MarshalStack, comp *composer
 			return
 		case <-tk.C:
 		}
-		if instrumentStack(atcCtrl.GetRecoveryCase()) || !atcCtrl.IsDeckClear() {
+		emergency := emergencyHold.update(time.Now(), func(cs string) (onRadar, onDeck bool) {
+			_, _, _, onRadar = atcCtrl.LookupCallerRelativeToCarrier(cs)
+			_, _, onDeck = atcCtrl.DeckSpotNm(cs)
+			return onRadar, onDeck
+		})
+		if emergency || instrumentStack(atcCtrl.GetRecoveryCase()) || !atcCtrl.IsDeckClear() {
 			continue
 		}
 		now := time.Now()

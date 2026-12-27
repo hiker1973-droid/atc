@@ -851,6 +851,7 @@ func handleMarshalCall(text, callsign string, stack *state.MarshalStack, comp *c
 
 	case marshalMarkingMom:
 		clearStraightIn(callsign)
+		emergencyHold.clear(callsign)
 		pos, _ := stack.Enqueue(callsign, fuelState)
 		// "Raider 302 holding hands with 032, marking mom's ...": one slot for
 		// the section (operator 2026-10-20).
@@ -1019,6 +1020,9 @@ func handleMarshalCall(text, callsign string, stack *state.MarshalStack, comp *c
 			fa, fd, fb, ff := callerFix(atcCtrl, callsign)
 			log.Info().Str("callsign", callsign).Int("angels", angels).Int("position", position).Int("radial", radial).Time("eat", eat).Int("fixAngels", fa).Int("fixDistNm", fd).Int("fixBearingMag", fb).Bool("fixFound", ff).Msg("Marshal: Case 3 established in hold")
 			transmit(comp.MarshalEstablishedAckCase3(say, angels, radial, eat.Minute()))
+		} else if emergencyHold.holds(callsign) {
+			log.Info().Str("callsign", callsign).Msg("Marshal: established - held for an emergency")
+			transmit(comp.MarshalEmergencyHold(say, angels, false))
 		} else if atcCtrl.IsDeckClear() && marshalCharlie.nextCharlie(stack.GetAll(), time.Now()) == callsign {
 			stack.SetPhase(callsign, "charlie")
 			marshalCharlie.given(time.Now())
@@ -1028,6 +1032,16 @@ func handleMarshalCall(text, callsign string, stack *state.MarshalStack, comp *c
 		}
 
 	case marshalCommencing:
+		if !instrumentStack(atcCtrl.GetRecoveryCase()) && emergencyHold.holds(callsign) {
+			angels := 0
+			if ac, ok := stack.GetAircraft(callsign); ok {
+				angels = ac.Angels
+				stack.SetPhase(callsign, "holding")
+			}
+			log.Info().Str("callsign", callsign).Msg("Marshal: commencing refused - held for an emergency")
+			transmit(comp.MarshalEmergencyHold(say, angels, true))
+			break
+		}
 		stack.SetPhase(callsign, "commencing")
 		followAfterCommence(callsign, time.Now()) // marshal_track.go: keep the track going after the jet leaves the stack
 		stack.Remove(callsign)
@@ -1174,10 +1188,16 @@ func handleMarshalCall(text, callsign string, stack *state.MarshalStack, comp *c
 	case marshalEmergency:
 		again := markEmergencyStraightIn(callsign, time.Now())
 		log.Warn().Str("callsign", callsign).Str("text", text).Bool("again", again).Msg("Marshal: emergency - cleared straight in, Paddles told")
-		transmit(comp.MarshalEmergency(say, atcCtrl.ToMagnetic(atcCtrl.GetCarrierBRCFor(callsign)), again))
+		reply := comp.MarshalEmergency(say, atcCtrl.ToMagnetic(atcCtrl.GetCarrierBRCFor(callsign)), again)
+		if !instrumentStack(atcCtrl.GetRecoveryCase()) && holdStackForEmergency(stack, callsign, time.Now()) && !again {
+			log.Info().Str("callsign", callsign).Msg("Marshal: stack held for the emergency")
+			reply += comp.MarshalEmergencyHoldAll()
+		}
+		transmit(reply)
 
 	case marshalEmergencyCancel:
 		clearStraightIn(callsign)
+		emergencyHold.clear(callsign)
 		log.Info().Str("callsign", callsign).Msg("Marshal: emergency cancelled")
 		transmit(comp.MarshalEmergencyCancel(say))
 

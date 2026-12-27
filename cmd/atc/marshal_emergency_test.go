@@ -22,6 +22,9 @@ func TestClassifyMarshalEmergency(t *testing.T) {
 		{"Marshal, Raider 316, no longer an emergency.", marshalEmergencyCancel},
 		{"Roger, cleared straight in, Raider 316.", marshalNone},
 		{"Copy straight in, 316.", marshalNone},
+		{"Marshal, Raider 302, holding for the emergency aircraft.", marshalNone},
+		{"Marshal, Raider 302, hold, emergency aircraft inbound, standing by for Charlie.", marshalNone},
+		{"Marshal, Raider 302, holding, declaring emergency.", marshalEmergency},
 		{"Marshal, Raider 319, see you at 10, state 3.9.", marshalNone},
 		{"Marshal, Raider 302, 7 DME.", marshalNone},
 	}

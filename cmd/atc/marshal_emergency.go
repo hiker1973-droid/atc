@@ -30,6 +30,10 @@ var emergencyCancelRe = regexp.MustCompile(`\b(?:cancel(?:l?ing|l?ed)?|terminat(
 // with "roger" or "copy" in it.
 var emergencyFirmRe = regexp.MustCompile(`\bdeclar(?:e|es|ed|ing)\b|\bmay ?day\b|\bpan[\s-]?pan\b|\bemergency fuel\b`)
 
+// emergencyOtherRe: a held jet reading back the hold for somebody else's
+// emergency ("302 holding for the emergency aircraft").
+var emergencyOtherRe = regexp.MustCompile(`\bhold(?:ing)?\b.{0,30}\bemergency\b|\bemergency (?:aircraft|traffic) inbound\b`)
+
 // classifyMarshalEmergency reports whether the call declares an emergency or
 // asks for a straight-in (marshalEmergency), cancels one
 // (marshalEmergencyCancel), or neither (marshalNone). A readback of Marshal's
@@ -42,7 +46,7 @@ func classifyMarshalEmergency(lower string) marshalIntent {
 		return marshalNone
 	}
 	if !emergencyFirmRe.MatchString(lower) &&
-		containsAny(lower, "roger", "copy", "wilco", "cleared straight", "clear straight") {
+		(emergencyOtherRe.MatchString(lower) || containsAny(lower, "roger", "copy", "wilco", "cleared straight", "clear straight")) {
 		return marshalNone
 	}
 	return marshalEmergency

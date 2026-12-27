@@ -19,3 +19,23 @@ func (c *ATCComposer) MarshalEmergency(callsign string, brc float64, again bool)
 func (c *ATCComposer) MarshalEmergencyCancel(callsign string) string {
 	return fmt.Sprintf("%s, %s, copy, emergency cancelled.", callsign, c.towerCallsign)
 }
+
+// MarshalEmergencyHoldAll follows the emergency jet's clearance in the same
+// transmission: everybody in the stack holds.
+func (c *ATCComposer) MarshalEmergencyHoldAll() string {
+	return " Break, all aircraft in the stack, hold, emergency aircraft inbound, stand by for Charlie."
+}
+
+// MarshalEmergencyHold holds a jet that reports established or commencing while
+// an emergency aircraft is on its way in. angels 0 = no slot known.
+func (c *ATCComposer) MarshalEmergencyHold(callsign string, angels int, commencing bool) string {
+	word := "roger"
+	if commencing {
+		word = "negative"
+	}
+	at := ""
+	if angels > 0 {
+		at = " at angels " + numberWord(angels)
+	}
+	return fmt.Sprintf("%s, %s, %s, hold%s, emergency aircraft inbound, stand by for Charlie.", callsign, c.towerCallsign, word, at)
+}
