@@ -478,7 +478,8 @@ def build():
         if t.get("lso"):
             rows.append(("Paddles  -  LSO", f3(t["lso"]), "Two-way", "Groove calls, ball call, deck calls"))
         if t.get("tanker"):
-            rows.append(("Texaco 1-1  -  Tanker", f3(t["tanker"]), "Two-way", "KC-130, TACAN 51Y, angels 13"))
+            note = "KC-135 MPRS, TACAN 51Y, angels 20" if t["key"] == "germany" else "KC-130, TACAN 51Y, angels 13"
+            rows.append(("Texaco 1-1  -  Tanker", f3(t["tanker"]), "Two-way", note))
         if t.get("tanker2"):
             rows.append(("Texaco 3-1  -  Tanker", f3(t["tanker2"]), "Two-way", "KC-135 MPRS, TACAN 53Y, angels 24"))
         if t.get("gci"):

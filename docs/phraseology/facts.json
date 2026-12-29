@@ -210,6 +210,9 @@
   "key": "germany",
   "title": "Cold War Germany",
   "command": 282,
+  "tanker": 252.1,
+  "gci": 264,
+  "gci_name": "Darkstar",
   "towers": [
    {
     "name": "Cologne Tower",

@@ -741,9 +741,10 @@ const THEATRES = {
     ],
     // Land-based theatre — no carrier roles; target the eight towers only.
     wxPorts: [6021, 6022, 6023, 6024, 6025, 6026, 6027, 6028],
-    // Land-based — no carrier roles at all. Command only.
+    // Land-based — no carrier roles. Command (runs Texaco 1-1 252.100) and Darkstar.
     combos: [
-      { id: 'command', label: 'Command', freq: '282.000', extras: 'vSFG-7 Command (Germany)', roles: ['vSFG-7 Command (Germany)'], stopLabel: 'Stop Command' },
+      { id: 'command', label: 'Command', freq: '282.000', extras: 'vSFG-7 Command (Germany) · Texaco 1-1 252.100', roles: ['vSFG-7 Command (Germany)'], stopLabel: 'Stop Command' },
+      { id: 'gci',     label: 'AWACS Darkstar', freq: '264.000', extras: 'AWACS 264.000', roles: ['vSFG-7 GCI Darkstar (Germany)'], stopLabel: 'Stop AWACS' },
     ],
   },
   iraq: {
