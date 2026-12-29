@@ -19,6 +19,7 @@ import math
 import os
 import sys
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 from PIL import Image
@@ -34,6 +35,7 @@ THEATRES = {
     "caucasus": (40.0, 48.0, 27.0, 48.0),
     "syria": (30.0, 38.5, 30.0, 42.0),
     "kola": (64.0, 72.0, 10.0, 36.0),
+    "germany": (47.0, 57.0, 3.0, 18.0),
 }
 
 # Tile zoom per theatre: Kola at zoom 7 (90 tiles, not 323 at zoom 8); at 68 N a
@@ -71,10 +73,9 @@ def build(name):
     zoom = ZOOMS.get(name, ZOOM)
     xa, ya = tile_xy(lat1, lon0, zoom)
     xb, yb = tile_xy(lat0, lon1, zoom)
-    tiles = {}
-    for tx in range(int(xa), int(xb) + 1):
-        for ty in range(int(ya), int(yb) + 1):
-            tiles[(tx, ty)] = tile(zoom, tx, ty)
+    keys = [(tx, ty) for tx in range(int(xa), int(xb) + 1) for ty in range(int(ya), int(yb) + 1)]
+    with ThreadPoolExecutor(8) as ex:
+        tiles = dict(zip(keys, ex.map(lambda k: tile(zoom, *k), keys)))
     print("%s: %d tiles at zoom %d, grid %d x %d" % (name, len(tiles), zoom, rows, cols))
     out = np.zeros((rows, cols), dtype=np.int16)
     for r, lat in enumerate(lats):

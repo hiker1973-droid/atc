@@ -145,3 +145,35 @@ func TestKolaGrid(t *testing.T) {
 		t.Error("low jet over the sea north of Tromso masked")
 	}
 }
+
+// The embedded Germany grid: Darkstar on its Cold War VFR Pack track (west of
+// Fulda, 30,000 ft) loses a jet low in the Eger valley behind the Ore Mountains
+// and sees it high. Close in it looks down about 3 degrees, over the Thuringian
+// Forest (~2,800 ft): a low jet behind it stays in sight, as over the Eisenach
+// basin.
+func TestGermanyGrid(t *testing.T) {
+	g, err := ForMap("germany")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h := g.HeightM(49.437, 7.600); h < 215 || h > 260 {
+		t.Errorf("Ramstein %.0f m, want ~238", h)
+	}
+	if h := g.HeightM(51.799, 10.616); h < 1000 {
+		t.Errorf("Brocken %.0f m, want > 1000", h)
+	}
+	for _, c := range []struct {
+		name          string
+		lat, lon, alt float64
+		want          bool
+	}{
+		{"low in the Eger valley", 50.45, 13.40, 1500, false},
+		{"high over the Eger valley", 50.45, 13.40, 20000, true},
+		{"low behind the Thuringian Forest", 50.69, 10.92, 1800, true},
+		{"low over the Eisenach basin", 51.0, 11.0, 1500, true},
+	} {
+		if got := g.Visible(50.67, 8.68, 30000, c.lat, c.lon, c.alt); got != c.want {
+			t.Errorf("%s: visible %v, want %v (ground %.0f ft)", c.name, got, c.want, g.HeightM(c.lat, c.lon)*3.28084)
+		}
+	}
+}

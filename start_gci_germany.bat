@@ -27,5 +27,5 @@ set GOMEMLIMIT=256MiB
 :: Cold War VFR Pack kneeboard: DARKSTAR 1 E-3A, Hornet COMM1 CH2 / COMM2 CH3).
 :: Same role as start_gci_caucasus.bat - read the notes there. The pack's E-2C
 :: Wizard 1 (265.000, mission 01) feeds this same picture; it has no net of its
-:: own. No Germany height grid: radar horizon only, no terrain masking.
+:: own. Terrain masks the radar (pkg/terrain germany grid, 2026-12-29).
 start "vSFG-7 GCI Darkstar (Germany)" cmd /c "%~dp0atc.exe --gci-only --map germany --airfield ETAR --gci-callsign Darkstar --gci-freq 264.0 --gci-picture-interval 10m --srs-addr %SRS% --tacview-addr %TACVIEW% --eam-password %EAM% --log-level %LOG%"

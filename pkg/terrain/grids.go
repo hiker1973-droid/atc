@@ -10,6 +10,7 @@ import (
 // The grids built by tools/terrain-grid/build_grid.py, embedded so a rig needs
 // nothing but atc.exe, all 0.01 deg, 2026-10-21: Caucasus 1.4 MB, Syria 1.0 MB,
 // Kola 1.6 MB (zoom-7 tiles: peaks read low, valleys and ridgelines hold).
+// Germany 1.3 MB, 47-57N 3-18E, 2026-12-29.
 //
 //go:embed grids/*.grid.gz
 var grids embed.FS
