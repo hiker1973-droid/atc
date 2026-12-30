@@ -47,7 +47,7 @@ func TestDepartureLineRamsteinReplay(t *testing.T) {
 			if !called && at >= callAt {
 				called = true
 				c.HandleRequest(ctx, ParseIntent("Ramstein Departure, Raider 302 holding short 27.", "Ramstein Tower"))
-				if len(sent) != 1 || !strings.Contains(sent[0], "number four") || !strings.Contains(sent[0], "three A-10s ahead") {
+				if len(sent) != 1 || !strings.Contains(sent[0], "number four") || !strings.Contains(sent[0], "flight of three A-10s, Hawg two two, ahead of you") {
 					t.Fatalf("want number four behind three A-10s, got %q", sent)
 				}
 			}
@@ -107,8 +107,8 @@ func TestDepartureLine(t *testing.T) {
 		{"mixed types", func(c *ATCController) {
 			taxiTo(c, "HAWG 1-1", "A-10A", air, 0.05, 0)
 			taxiTo(c, "COLT 1-1", "F-15C", air, 0.03, 0)
-		}, "two aircraft ahead"},
-		{"rolling on the runway", func(c *ATCController) { taxiTo(c, "HAWG 1-1", "A-10A", air, 0, -0.8) }, "one A-10 on the runway"},
+		}, "one F-15, Colt one one, and one A-10, Hawg one one, ahead of you"},
+		{"rolling on the runway", func(c *ATCController) { taxiTo(c, "HAWG 1-1", "A-10A", air, 0, -0.8) }, "one A-10, Hawg one one, on the runway"},
 		{"one rolling, one in line", func(c *ATCController) {
 			taxiTo(c, "HAWG 1-1", "A-10A", air, 0, -0.8)
 			taxiTo(c, "HAWG 1-2", "A-10A", air, 0.05, 0)
@@ -186,5 +186,29 @@ func TestDepartureLineTwoPlayersNoDeadlock(t *testing.T) {
 	c.checkConflicts(ctx)
 	if len(*sent) != 3 || !strings.Contains((*sent)[2], "airborne") {
 		t.Fatalf("want a clearance once the A-10 has gone, got %q", *sent)
+	}
+}
+
+func TestDescribeLine(t *testing.T) {
+	mk := func(pairs ...string) (out []lineTraffic) {
+		for i := 0; i < len(pairs); i += 2 {
+			out = append(out, lineTraffic{callsign: pairs[i], objName: pairs[i+1]})
+		}
+		return out
+	}
+	for _, tc := range []struct {
+		want string
+		line []lineTraffic
+	}{
+		{"flight of three A-10s, Hawg one two", mk("HAWG 1-2", "A-10A", "HAWG 1-3", "A-10A", "HAWG 1-4", "A-10A")},
+		{"one A-10, Hawg two four", mk("HAWG 2-4", "A-10A")},
+		{"one F-18, Raider three zero two", mk("Raider 302", "FA-18C_hornet")},
+		{"flight of two A-10s, Hawg two one, and one A-10, Hawg three one", mk("HAWG 2-1", "A-10A", "HAWG 2-2", "A-10A", "HAWG 3-1", "A-10A")},
+		{"two aircraft", mk("RED SU-27 CAP-1", "Su-27", "RED SU-27 CAP-2", "Su-27")},
+		{"three aircraft, follow Ford one one", mk("HAWG 1-1", "A-10A", "COLT 1-1", "F-15C", "FORD 1-1", "F-16C_50")},
+	} {
+		if got := describeLine(tc.line); got != tc.want {
+			t.Errorf("want %q, got %q", tc.want, got)
+		}
 	}
 }

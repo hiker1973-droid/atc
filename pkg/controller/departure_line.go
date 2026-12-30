@@ -2,6 +2,9 @@ package controller
 
 import (
 	"math"
+	"regexp"
+	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -46,6 +49,7 @@ type lineTraffic struct {
 	// rolling: on the runway past the lineup point, taking off or landing. It
 	// holds the caller but is not in the line, so it takes no number.
 	rolling bool
+	distNm  float64 // from the departure threshold
 }
 
 // SetDepartureLine turns the departure-line check on or off (--departure-line).
@@ -175,8 +179,9 @@ func (c *ATCController) departureLineAhead(callsign string, s *state.AirfieldSta
 		case dist >= selfDist-lineMarginNm:
 			continue
 		}
-		ahead = append(ahead, lineTraffic{callsign: key, objName: ct.UnitName, rolling: on && along > lineupNm})
+		ahead = append(ahead, lineTraffic{callsign: key, objName: ct.UnitName, rolling: on && along > lineupNm, distNm: dist})
 	}
+	sort.Slice(ahead, func(i, j int) bool { return ahead[i].distNm < ahead[j].distNm })
 	return ahead
 }
 
@@ -202,17 +207,105 @@ func (c *ATCController) holdForDepartureLine(callsign string, ac *state.Aircraft
 	}
 	log.Info().Str("callsign", callsign).Strs("traffic", names).Int("number", number).
 		Msg("departure held — traffic on the runway or ahead in line")
-	runwayOnly := len(line) == 0
-	if runwayOnly {
-		line = ahead
+	where := "ahead of you"
+	if len(line) == 0 {
+		line, where = ahead, "on the runway"
 	}
-	spoken := spokenType(line[0].objName)
+	return c.composer.HoldShortForLine(callsign, s.ActiveRunway, number, describeLine(line)+", "+where)
+}
+
+// lineCallsignRe is a callsign worth saying: "HAWG 2-2" (name, flight, jet) or
+// a modex, "Raider 302". Mission-editor names ("RED SU-27 CAP-1") are not.
+var lineCallsignRe = regexp.MustCompile(`^([A-Za-z]+) ?(?:(\d{1,2})-(\d)|(\d{2,3}))$`)
+
+var lineCounts = []string{"zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"}
+
+func lineCount(n int) string {
+	if n < len(lineCounts) {
+		return lineCounts[n]
+	}
+	return strconv.Itoa(n)
+}
+
+// spokenLineCallsign is "Hawg two two" for "HAWG 2-2", and the flight it
+// belongs to ("HAWG 2"); both empty when the name is not a callsign.
+func spokenLineCallsign(cs string) (spoken, flight string) {
+	m := lineCallsignRe.FindStringSubmatch(strings.TrimSpace(cs))
+	if m == nil {
+		return "", ""
+	}
+	spoken = strings.ToUpper(m[1][:1]) + strings.ToLower(m[1][1:])
+	for _, d := range m[2] + m[3] + m[4] {
+		spoken += " " + lineCounts[d-'0']
+	}
+	if m[2] != "" {
+		return spoken, strings.ToUpper(m[1]) + " " + m[2]
+	}
+	return spoken, strings.ToUpper(cs) // a modex: each player is on its own
+}
+
+// describeLine says who is ahead, front of the line first (operator
+// 2026-12-30: "like Flight of 3 Hawg 1-2 ahead of you"): "flight of three
+// A-10s, Hawg two two". A flight goes by its front jet. With more than two
+// flights it is the total and the jet to follow, which is the last in line.
+func describeLine(line []lineTraffic) string {
+	type group struct {
+		lead  string
+		types map[string]bool
+		typ   string
+		n     int
+	}
+	var groups []*group
+	byFlight := map[string]*group{}
 	for _, t := range line {
-		if spokenType(t.objName) != spoken {
-			spoken = ""
+		cs, flight := spokenLineCallsign(t.callsign)
+		typ := spokenType(t.objName)
+		if cs == "" {
+			flight = "type " + typ // unnamed traffic is counted by type
 		}
+		g := byFlight[flight]
+		if g == nil {
+			g = &group{lead: cs, types: map[string]bool{}, typ: typ}
+			byFlight[flight] = g
+			groups = append(groups, g)
+		}
+		g.types[typ] = true
+		g.n++
 	}
-	return c.composer.HoldShortForLine(callsign, s.ActiveRunway, number, len(line), spoken, runwayOnly)
+	if len(groups) > 2 {
+		out := lineCount(len(line)) + " aircraft"
+		if cs, _ := spokenLineCallsign(line[len(line)-1].callsign); cs != "" {
+			out += ", follow " + cs
+		}
+		return out
+	}
+	parts := make([]string, 0, len(groups))
+	for _, g := range groups {
+		typ := g.typ
+		if len(g.types) > 1 {
+			typ = ""
+		}
+		plural := " aircraft"
+		if typ != "" {
+			plural = " " + typ + "s"
+		}
+		var p string
+		switch {
+		case g.n > 1 && g.lead != "":
+			p = "flight of " + lineCount(g.n) + plural + ", " + g.lead
+		case g.n > 1:
+			p = lineCount(g.n) + plural
+		case typ != "":
+			p = "one " + typ
+		default:
+			p = "one aircraft"
+		}
+		if g.n == 1 && g.lead != "" {
+			p += ", " + g.lead
+		}
+		parts = append(parts, p)
+	}
+	return strings.Join(parts, ", and ")
 }
 
 // spokenTypes: DCS type-name prefix -> what the tower says. Others are "aircraft".

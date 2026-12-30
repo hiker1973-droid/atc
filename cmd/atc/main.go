@@ -408,7 +408,7 @@ func newRootCommand() *cobra.Command {
 	f.BoolVar(&flagTrafficAlerts, "traffic-alerts", true,
 		"Tower warns two airborne aircraft within 10 nm of the field that are converging to a close pass (inside 0.25 nm and 500 ft within 30 s, 80+ kt closure, headings 45+ degrees apart): \"traffic alert, two o'clock, one mile, same altitude\". Formations and rejoins stay quiet. Each alert also goes to the comms report. --traffic-alerts=false turns them off.")
 	f.BoolVar(&flagDepartureLine, "departure-line", true,
-		"Tower holds a departure while Tacview shows another aircraft (AI included) on the runway or ahead of it in the line, and gives its number: \"hold short runway two seven, number four for takeoff, three A-10s ahead\". It is cleared when they have gone. Only at fields with surveyed runway ends. --departure-line=false turns it off.")
+		"Tower holds a departure while Tacview shows another aircraft (AI included) on the runway or ahead of it in the line, and gives its number: \"hold short runway two seven, number four for takeoff, flight of three A-10s, Hawg two two, ahead of you\". It is cleared when they have gone. Only at fields with surveyed runway ends. --departure-line=false turns it off.")
 	return root
 }
 
