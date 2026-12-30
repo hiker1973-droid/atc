@@ -34,15 +34,15 @@ if defined SKYEYE_MIZ set MIZ_FLAG=--miz-path "%SKYEYE_MIZ%"
 echo [vSFG-7] Starting Cold War Germany ATC system (8 recovery bases)...
 
 :: Ramstein Tower — ETAR, VHF 133.20, dashboard 6021
-start "Ramstein Tower" cmd /c "%~dp0atc.exe --airfield ETAR --srs-addr %SRS% --eam-password %EAM% --tacview-addr %TACVIEW% --tts-voice nova --dashboard-port 6021 --runway-rotation=false %MIZ_FLAG% --log-level %LOG%"
+start "Ramstein Tower" cmd /c "%~dp0atc.exe --airfield ETAR --srs-addr %SRS% --eam-password %EAM% --tacview-addr %TACVIEW% --tts-voice nova --dashboard-port 6021 --runway-rotation=false --tower-chatter %MIZ_FLAG% --log-level %LOG%"
 %SystemRoot%\System32\timeout.exe /t 5 /nobreak >nul
 
 :: Spangdahlem Tower — ETAD, VHF 122.20, dashboard 6022
-start "Spangdahlem Tower" cmd /c "%~dp0atc.exe --airfield ETAD --srs-addr %SRS% --eam-password %EAM% --tacview-addr %TACVIEW% --tts-voice shimmer --dashboard-port 6022 --runway-rotation=false %MIZ_FLAG% --log-level %LOG%"
+start "Spangdahlem Tower" cmd /c "%~dp0atc.exe --airfield ETAD --srs-addr %SRS% --eam-password %EAM% --tacview-addr %TACVIEW% --tts-voice shimmer --dashboard-port 6022 --runway-rotation=false --tower-chatter %MIZ_FLAG% --log-level %LOG%"
 %SystemRoot%\System32\timeout.exe /t 5 /nobreak >nul
 
 :: Hahn Tower — EDFH, VHF 119.50, dashboard 6023
-start "Hahn Tower" cmd /c "%~dp0atc.exe --airfield EDFH --srs-addr %SRS% --eam-password %EAM% --tacview-addr %TACVIEW% --tts-voice alloy --dashboard-port 6023 --runway-rotation=false %MIZ_FLAG% --log-level %LOG%"
+start "Hahn Tower" cmd /c "%~dp0atc.exe --airfield EDFH --srs-addr %SRS% --eam-password %EAM% --tacview-addr %TACVIEW% --tts-voice alloy --dashboard-port 6023 --runway-rotation=false --tower-chatter %MIZ_FLAG% --log-level %LOG%"
 %SystemRoot%\System32\timeout.exe /t 5 /nobreak >nul
 
 :: Frankfurt Tower — EDDF, VHF 127.30, dashboard 6024

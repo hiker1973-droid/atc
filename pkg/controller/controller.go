@@ -282,6 +282,7 @@ type ATCController struct {
 	// (departure_line.go); lastFeedAt is guarded by allPositionsMu.
 	departureLine bool
 	lastFeedAt    time.Time
+	aiFlights     map[string]*aiFlight // ai_calls.go; guarded by mu
 	trafficAlertAt  map[string]time.Time
 
 	// Parking spots handed to landing traffic (parking.go); guarded by mu.

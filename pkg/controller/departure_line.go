@@ -94,24 +94,32 @@ func runwayFrame(dep, far, pt orb.Point) (along, off, length float64) {
 	return (px*dx + py*dy) / length, math.Abs(px*dy-py*dx) / length, length
 }
 
+// activeRunwayEnds is the active runway's departure threshold and its far end;
+// false without surveyed runway ends.
+func (c *ATCController) activeRunwayEnds(s *state.AirfieldState) (dep, far orb.Point, ok bool) {
+	if !s.Airfield.RunwaySurveyed {
+		return dep, far, false
+	}
+	for _, p := range s.Airfield.RunwayPairs {
+		switch s.ActiveRunway {
+		case p.Primary.Designator:
+			return p.Primary.ThresholdLatLon, p.Reciprocal.ThresholdLatLon, true
+		case p.Reciprocal.Designator:
+			return p.Reciprocal.ThresholdLatLon, p.Primary.ThresholdLatLon, true
+		}
+	}
+	return dep, far, false
+}
+
 // departureLineAhead lists the traffic callsign has to wait for: on the active
 // runway, or in the line nearer the threshold. Fails open (nil) without
 // Tacview or surveyed runway ends. Caller holds c.mu.
 func (c *ATCController) departureLineAhead(callsign string, s *state.AirfieldState) []lineTraffic {
-	if !c.departureLine || !s.Airfield.RunwaySurveyed {
+	if !c.departureLine {
 		return nil
 	}
-	var dep, far orb.Point
-	found := false
-	for _, p := range s.Airfield.RunwayPairs {
-		switch s.ActiveRunway {
-		case p.Primary.Designator:
-			dep, far, found = p.Primary.ThresholdLatLon, p.Reciprocal.ThresholdLatLon, true
-		case p.Reciprocal.Designator:
-			dep, far, found = p.Reciprocal.ThresholdLatLon, p.Primary.ThresholdLatLon, true
-		}
-	}
-	if !found {
+	dep, far, ok := c.activeRunwayEnds(s)
+	if !ok {
 		return nil
 	}
 	// Jets still queued by radio are sequenced by the tower's own queue.

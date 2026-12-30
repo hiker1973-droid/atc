@@ -409,6 +409,8 @@ func newRootCommand() *cobra.Command {
 		"Tower warns two airborne aircraft within 10 nm of the field that are converging to a close pass (inside 0.25 nm and 500 ft within 30 s, 80+ kt closure, headings 45+ degrees apart): \"traffic alert, two o'clock, one mile, same altitude\". Formations and rejoins stay quiet. Each alert also goes to the comms report. --traffic-alerts=false turns them off.")
 	f.BoolVar(&flagDepartureLine, "departure-line", true,
 		"Tower holds a departure while Tacview shows another aircraft (AI included) on the runway or ahead of it in the line, and gives its number: \"hold short runway two seven, number four for takeoff, flight of three A-10s, Hawg two two, ahead of you\". It is cleared when they have gone. Only at fields with surveyed runway ends. --departure-line=false turns it off.")
+	f.BoolVar(&flagTowerChatter, "tower-chatter", false,
+		"AI flights at this field talk to the tower as they taxi, hold short and take off, and the tower answers, while a player is within 5 nm and the net is quiet. Only at fields with surveyed runway ends. A file tower_chatter.off beside atc.exe silences it.")
 	return root
 }
 
@@ -944,6 +946,17 @@ func run(cmd *cobra.Command, args []string) error {
 			case <-ctx.Done():
 				return
 			case tx := <-txChan:
+				if tx.ai != nil {
+					playAIExchange(tx.ai, func(mp3 []byte, name string) {
+						eaCtx, eaCancel := context.WithTimeout(ctx, 30*time.Second)
+						defer eaCancel()
+						transmitExternalAudioFile(eaCtx, mp3, freqMHz, name, srsHost, srsPort, flagExternalAudio)
+					}, af.ICAO+"-ATC", func(text string) {
+						atomic.StoreInt64(&txCooldown, time.Now().Add(estimateTTSDuration(text)).UnixNano())
+					})
+					close(tx.aiDone)
+					continue
+				}
 				text := tx.text
 				voice := currentTowerVoice()
 				profile := towerShiftProfile(voice, time.Now())
@@ -1061,6 +1074,9 @@ func run(cmd *cobra.Command, args []string) error {
 		defer wg.Done()
 		tacviewLoop(ctx, flagTacviewAddr, atcCtrl, &tacviewConnected, &tacviewLastData)
 	}()
+	if flagTowerChatter && towerMode {
+		go runTowerChatter(ctx, apiKey, callsign, freqMHz, atcCtrl, txChan)
+	}
 	if flagApproachGrade {
 		go runFieldGrade(ctx, flagTacviewAddr, af)
 	}
@@ -1751,6 +1767,10 @@ func srsLoop(ctx context.Context, addr string, freqMHz float64, callsign, apiKey
 					log.Debug().Msg("frequency mismatch — ignoring packet")
 					continue
 				}
+				// Our own AI pilots are not callers (tower_chatter.go).
+				if flagTowerChatter && towerChatter.dropAudio(srsNames.name(origin)) {
+					continue
+				}
 				log.Debug().Str("origin", origin).Int("opusBytes", len(opusBytes)).Msg("voice packet accepted")
 
 				// TX cooldown — ignore all audio for 4s after we transmit
@@ -1949,6 +1969,10 @@ func transcribeAndHandle(ctx context.Context, apiKey, ffmpegPath string, frames 
 			// A real call was keyed and lost; short blips are not worth a line.
 			atcCtrl.ReportLostCall(text, fmt.Sprintf("a %.1f s call came back from Whisper as its prompt or noise - call lost, nothing said", float64(len(frames))*0.04))
 		}
+		return
+	}
+	if flagTowerChatter && towerChatter.isEcho(text) {
+		log.Info().Str("text", text).Msg("own AI pilot heard back — ignored")
 		return
 	}
 	text = srsCorrect(text, origin)
@@ -2217,6 +2241,8 @@ type towerTX struct {
 	text      string
 	departure bool
 	ground    bool // "<field> Ground": parking spots (pkg/controller/parking.go)
+	ai        *aiExchange   // an AI flight's call and the answer (tower_chatter.go)
+	aiDone    chan struct{} // closed when it has played
 }
 
 // departureProfile is the tower's Departure position: the tower's delivery and
@@ -2915,6 +2941,9 @@ func prepareTX(inPath, callsign string) (string, func()) {
 		if isChatterCall(strings.ReplaceAll(callsign, " ", "-")) { // distant and rough
 			tier, outGain, fx.NoiseMul = "heavy", outGain-chatterQuieterDB, 1.5
 		}
+		if towerChatter.isName(callsign) {
+			tier, outGain, fx.NoiseMul = "heavy", outGain-towerChatterSoftDB, 1.5
+		}
 		filter = radioFilterFX(tier, levelDB, outGain, fx)
 	case math.Abs(levelDB) >= 0.5:
 		filter = levelFilter(levelDB)
@@ -3036,7 +3065,7 @@ func transmitExternalAudioFile(ctx context.Context, mp3 []byte, freqMHz float64,
 	// Our receivers on this frequency ignore what they hear until playback
 	// has ended (tx_guard.go). Not for the made-up traffic: a pilot keying
 	// over it must still be heard, and it is dropped by its SRS name.
-	if !isChatterCall(strings.ReplaceAll(callsign, " ", "-")) {
+	if !isChatterCall(strings.ReplaceAll(callsign, " ", "-")) && !towerChatter.isName(callsign) {
 		defer beginTX(freqMHz)()
 	}
 	if c, ok := readWinClip(mp3); ok {
