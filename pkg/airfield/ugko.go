@@ -29,6 +29,7 @@ var UGKO = &Airfield{
 		"07": "left", // TODO verify pattern side against ramp location
 		"25": "left",
 	},
+	RunwaySurveyed: true,
 	RunwayPairs: []RunwayPair{
 		{
 			Primary:    Runway{Designator: "07", MagneticHeading: 67.0, ThresholdLatLon: orb.Point{42.4812, 42.1774}},

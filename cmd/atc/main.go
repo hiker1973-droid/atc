@@ -162,6 +162,7 @@ var (
 	flagRunwayVacateChase   bool
 	flagDepartureCall       bool
 	flagTrafficAlerts       bool
+	flagDepartureLine       bool
 )
 
 func main() {
@@ -406,6 +407,8 @@ func newRootCommand() *cobra.Command {
 		"Tower calls a departure itself at the field's departure distance (7 nm): \"<callsign>, Senaki Departure, seven miles, angels five, leaving my airspace, contact Command ...\". A pilot \"seven DME\" report after that gets \"copy\". --departure-handoff-call=false = the pilot's report only.")
 	f.BoolVar(&flagTrafficAlerts, "traffic-alerts", true,
 		"Tower warns two airborne aircraft within 10 nm of the field that are converging to a close pass (inside 0.25 nm and 500 ft within 30 s, 80+ kt closure, headings 45+ degrees apart): \"traffic alert, two o'clock, one mile, same altitude\". Formations and rejoins stay quiet. Each alert also goes to the comms report. --traffic-alerts=false turns them off.")
+	f.BoolVar(&flagDepartureLine, "departure-line", true,
+		"Tower holds a departure while Tacview shows another aircraft (AI included) on the runway or ahead of it in the line, and gives its number: \"hold short runway two seven, number four for takeoff, three A-10s ahead\". It is cleared when they have gone. Only at fields with surveyed runway ends. --departure-line=false turns it off.")
 	return root
 }
 
@@ -641,6 +644,10 @@ func run(cmd *cobra.Command, args []string) error {
 	if flagTrafficAlerts && towerMode {
 		atcCtrl.SetTrafficAlerts(true)
 		log.Info().Msg("traffic alerts enabled - tower warns aircraft converging near the field")
+	}
+	if flagDepartureLine && towerMode {
+		atcCtrl.SetDepartureLine(true)
+		log.Info().Msg("departure line check enabled - tower holds departures for traffic ahead, AI included")
 	}
 	atcCtrl.SetReportFn(func(ev controller.CommsEvent) { recordCommsEvent(callsign, ev) })
 	if towerMode {
@@ -3321,6 +3328,14 @@ func tacviewLoop(ctx context.Context, addr string, atcCtrl *controller.ATCContro
 					if _, err := fmt.Sscanf(line[1:], "%f", &offset); err == nil {
 						atcCtrl.SetMissionTime(refTime.Add(time.Duration(offset * float64(time.Second))))
 					}
+				}
+				continue
+			}
+
+			// "-<id>": the object left the mission.
+			if strings.HasPrefix(line, "-") {
+				if cs, ok := objects[line[1:]]; ok {
+					atcCtrl.MarkGone(cs)
 				}
 				continue
 			}

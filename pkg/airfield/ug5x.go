@@ -26,6 +26,7 @@ var UG5X = &Airfield{
 		"07": "left", // TODO verify pattern side against ramp location
 		"25": "left",
 	},
+	RunwaySurveyed: true,
 	RunwayPairs: []RunwayPair{
 		{
 			// 2026-11-07: thresholds rotated about the runway midpoint by the Caucasus map's grid convergence

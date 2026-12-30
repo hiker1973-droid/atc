@@ -24,11 +24,15 @@ var ETAD = &Airfield{
 		"05": "left", // TODO verify
 		"23": "left",
 	},
+	// Thresholds 2026-12-30: the line between the two DCS ILS localizers
+	// (beacons.lua), DimOn's centre and length. The kneeboard headings are DCS
+	// grid headings, not true, so centre + heading put the ends off the runway.
+	RunwaySurveyed: true,
 	RunwayPairs: []RunwayPair{
 		{
 			// 05/23 — TACAN 32X · ILS 109.15 (05) / 108.10 (23)
-			Primary:    Runway{Designator: "05", MagneticHeading: 56.0, ThresholdLatLon: orb.Point{6.6747, 49.9650}},
-			Reciprocal: Runway{Designator: "23", MagneticHeading: 236.0, ThresholdLatLon: orb.Point{6.7103, 49.9804}},
+			Primary:    Runway{Designator: "05", MagneticHeading: 56.0, ThresholdLatLon: orb.Point{6.68434, 49.96710}},
+			Reciprocal: Runway{Designator: "23", MagneticHeading: 236.0, ThresholdLatLon: orb.Point{6.71329, 49.98604}},
 		},
 	},
 }

@@ -72,6 +72,11 @@ type Airfield struct {
 	HandoffPreset string
 	// RunwayPairs lists all runway pairs at the airfield.
 	RunwayPairs []RunwayPair
+	// RunwaySurveyed: the thresholds lie on the real DCS centreline (runway
+	// edges, localizers or Tacview ground rolls), so the departure-line check
+	// may judge who is on the runway and who is nearer it. Leave false for
+	// thresholds computed from a chart heading.
+	RunwaySurveyed bool
 	// BreakDirections maps a runway designator (e.g. "27") to the overhead-break
 	// direction ("left" or "right") used at the 3-mile initial call. Determined
 	// by the ramp/terminal location relative to that runway's approach heading.

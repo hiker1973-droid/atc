@@ -31,6 +31,7 @@ var ENNA = &Airfield{
 		"34": "left", // TODO verify pattern side against ramp location
 		"16": "left",
 	},
+	RunwaySurveyed: true,
 	RunwayPairs: []RunwayPair{
 		{
 			// 8,051 ft between the DCS runway edges; true 355.5 / 175.5.

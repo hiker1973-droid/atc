@@ -31,6 +31,7 @@ var ENDU = &Airfield{
 		"28": "left", // TODO verify pattern side against ramp location
 		"10": "left",
 	},
+	RunwaySurveyed: true,
 	RunwayPairs: []RunwayPair{
 		{
 			// 6,398 ft between the DCS runway edges; true 289.0 / 109.0.

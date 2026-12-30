@@ -42,6 +42,7 @@ var UGKS = &Airfield{
 		"27": "November",
 		"09": "November to Alpha",
 	},
+	RunwaySurveyed: true,
 	RunwayPairs: []RunwayPair{
 		{
 			// Thresholds on the centreline measured from 1648 Tacview ground-roll

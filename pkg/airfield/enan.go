@@ -37,6 +37,7 @@ var ENAN = &Airfield{
 		"14": "left", // TODO verify pattern side against ramp location
 		"32": "left",
 	},
+	RunwaySurveyed: true,
 	RunwayPairs: []RunwayPair{
 		{
 			// ~2,500 m, true 149.8 / 329.8 (derived -- see the header).

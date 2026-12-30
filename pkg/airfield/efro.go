@@ -31,6 +31,7 @@ var EFRO = &Airfield{
 		"21": "left", // TODO verify pattern side against ramp location
 		"03": "left",
 	},
+	RunwaySurveyed: true,
 	RunwayPairs: []RunwayPair{
 		{
 			// 9,040 ft between the DCS runway edges; true 217.4 / 37.4.

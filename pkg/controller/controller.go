@@ -165,6 +165,12 @@ type TacviewContact struct {
 	VertSpeedFpm float64  // positive = climbing
 	UpdatedAt    time.Time
 	// Detected intent
+	// Ground movement (departure_line.go). DCS sends a jet's position only
+	// when it changes, so UpdatedAt goes stale while a jet waits at the hold.
+	FirstSeenAt time.Time
+	MovedAt     time.Time // last time it left the anchor; zero = never moved
+	Gone        bool      // Tacview removed the object
+	anchor      orb.Point
 	DetectedPhase string // "departing", "inbound", "holding", "taxiing", ""
 	PhaseWarnedAt time.Time
 }
@@ -272,6 +278,10 @@ type ATCController struct {
 	// a call with no callsign to one per radio per noCallsignReplyGap.
 	lastNoCallsignReply map[string]time.Time
 	trafficAlerts   bool
+	// departureLine holds departures for traffic Tacview shows ahead
+	// (departure_line.go); lastFeedAt is guarded by allPositionsMu.
+	departureLine bool
+	lastFeedAt    time.Time
 	trafficAlertAt  map[string]time.Time
 
 	// Parking spots handed to landing traffic (parking.go); guarded by mu.
@@ -952,6 +962,11 @@ func (c *ATCController) handleTakeoffRequest(
 		return c.maybeAppendQueuePositionSuffix(response, ac, s)
 	}
 
+	// Traffic Tacview shows on the runway or ahead in the line, AI included.
+	if response := c.holdForDepartureLine(callsign, ac, s); response != "" {
+		return response
+	}
+
 	// Departure-spacing gate — hold this one if a takeoff was cleared less
 	// than DepartureSpacingSec ago. Aircraft stays enqueued so the proactive
 	// monitor can clear them once the window expires.
@@ -1043,6 +1058,11 @@ func (c *ATCController) handleHoldingShortRequest(
 			closest.Aircraft.Callsign, closest.DistanceNm,
 		)
 		return c.maybeAppendQueuePositionSuffix(response, ac, s)
+	}
+
+	// Traffic on the runway or ahead in the line, as in handleTakeoffRequest.
+	if response := c.holdForDepartureLine(callsign, ac, s); response != "" {
+		return response
 	}
 
 	// Departure-spacing gate — same as handleTakeoffRequest. This is the
@@ -1139,6 +1159,10 @@ func (c *ATCController) scheduleAutoRelease(ctx context.Context, callsign string
 	}
 	if inbounds := s.InboundsWithinNm(HoldShortRadiusNm); len(inbounds) > 0 {
 		log.Info().Str("callsign", callsign).Int("inbounds", len(inbounds)).Msg("auto-release skipped — inbound traffic within hold-short radius")
+		return
+	}
+	if ahead := c.departureLineAhead(callsign, s); len(ahead) > 0 {
+		log.Info().Str("callsign", callsign).Str("traffic", ahead[0].callsign).Msg("auto-release skipped — traffic on the runway or ahead in line")
 		return
 	}
 	// The first jet waiting at the runway goes, not the queue head: a head
@@ -1317,6 +1341,9 @@ func (c *ATCController) checkConflicts(ctx context.Context) {
 			if next != nil && !next.AutoReleaseAt.IsZero() && time.Now().Before(next.AutoReleaseAt) {
 				// Inside the LUAW gap — scheduleAutoRelease owns this release.
 				next = nil
+			}
+			if next != nil && len(c.departureLineAhead(next.Callsign, s)) > 0 {
+				next = nil // traffic still on the runway or ahead in line
 			}
 			if next != nil && !next.TakeoffCleared && next.HoldingShort {
 				// Mark cleared before transmitting to prevent double-issue
@@ -2386,6 +2413,8 @@ func (c *ATCController) UpdateAnyPosition(callsign, unitName, objType string, lo
 	contact.HeadingDeg = headingDeg
 	contact.VertSpeedFpm = vertSpeedFpm
 	contact.UpdatedAt = time.Now()
+	contact.noteGroundMovement(contact.UpdatedAt)
+	c.lastFeedAt = contact.UpdatedAt
 	c.allPositionsMu.Unlock()
 	// Also update tracked state if this aircraft has checked in
 	c.airfieldState.UpdatePosition(callsign, orb.Point{lon, lat}, altFt, speedKts)

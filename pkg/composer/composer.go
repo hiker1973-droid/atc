@@ -305,6 +305,30 @@ func (c *ATCComposer) QueuePositionSuffix(position int, aheadCallsign string) st
 	})
 }
 
+// HoldShortForLine holds a departure behind traffic on the runway or ahead in
+// the line, and gives its number. trafficType is a spoken type ("A-10") when
+// all the traffic is the same, else "".
+func (c *ATCComposer) HoldShortForLine(callsign, runway string, number, trafficCount int, trafficType string, onRunwayOnly bool) string {
+	rwy := spellRunway(runway)
+	pos := numberWord(number)
+	traffic := numberWord(trafficCount) + " aircraft"
+	switch {
+	case trafficType != "" && trafficCount > 1:
+		traffic = numberWord(trafficCount) + " " + trafficType + "s"
+	case trafficType != "":
+		traffic = "one " + trafficType
+	}
+	where := "ahead"
+	if onRunwayOnly {
+		where = "on the runway"
+	}
+	return pick([]string{
+		fmt.Sprintf("%s, %s, hold short runway %s, number %s for takeoff, %s %s.", callsign, c.towerCallsign, rwy, pos, traffic, where),
+		fmt.Sprintf("%s, %s, hold short of runway %s, you are number %s for departure, %s %s.", callsign, c.towerCallsign, rwy, pos, traffic, where),
+		fmt.Sprintf("%s, %s, number %s for takeoff, %s %s, hold short runway %s.", callsign, c.towerCallsign, pos, traffic, where, rwy),
+	})
+}
+
 // HoldForSpacing tells a pilot to hold short because the previous departure
 // was cleared too recently — used by the controller's departure-spacing gate
 // (DepartureSpacingSec). Three variants. secondsLeft is the remaining cooldown

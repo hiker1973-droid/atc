@@ -34,6 +34,7 @@ var ENEV = &Airfield{
 		"17": "left", // TODO verify pattern side against ramp location
 		"35": "left",
 	},
+	RunwaySurveyed: true,
 	RunwayPairs: []RunwayPair{
 		{
 			// 2,525 m between the DCS runway edges; true 177.6 / 357.6.

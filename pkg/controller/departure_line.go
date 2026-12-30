@@ -1,0 +1,234 @@
+package controller
+
+import (
+	"math"
+	"strings"
+	"time"
+
+	"github.com/paulmach/orb"
+	"github.com/rs/zerolog/log"
+
+	"github.com/vsfg7/atc/pkg/state"
+)
+
+// Departure line (operator 2026-12-30: three AI A-10s were ahead of Raider 302
+// at Ramstein and the tower lined it up and cleared it). The tower's own queue
+// only holds jets that called on the radio, so AI traffic, and anyone silent,
+// was invisible to a takeoff clearance. This looks at Tacview instead: a jet on
+// the active runway, or taxiing or waiting nearer its threshold than the
+// caller, holds the caller short with its number in line. checkConflicts clears
+// it once they have gone.
+
+const (
+	// lineRadiusNm: caller and traffic must both be this close to the
+	// departure threshold to be compared as a line.
+	lineRadiusNm = 0.5
+	// lineMarginNm: traffic must be nearer than the caller by this much; two
+	// jets side by side at the hold are not ahead of each other.
+	lineMarginNm = 0.01
+	// runwayHalfWidthNm is ~28 m either side of the centreline: the pavement,
+	// and clear of the hold lines (Ramstein's inner one is ~39 m off).
+	runwayHalfWidthNm = 0.015
+	// runwayEndNm extends the runway box past each threshold.
+	runwayEndNm = 0.03
+	// lineupNm down the runway a jet is rolling, not lining up.
+	lineupNm = 0.15
+	// lineIdle drops a jet that has not moved for this long: parked alert
+	// jets near the hold and stuck AI must not hold departures for ever.
+	lineIdle = 5 * time.Minute
+	// movedNm (~20 m) from the anchor counts as movement.
+	movedNm = 0.011
+)
+
+type lineTraffic struct {
+	callsign string
+	objName  string
+	// rolling: on the runway past the lineup point, taking off or landing. It
+	// holds the caller but is not in the line, so it takes no number.
+	rolling bool
+}
+
+// SetDepartureLine turns the departure-line check on or off (--departure-line).
+func (c *ATCController) SetDepartureLine(enabled bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.departureLine = enabled
+}
+
+// MarkGone records that Tacview removed callsign's object. The contact stays
+// for the other lookups; its next position update clears the mark.
+func (c *ATCController) MarkGone(callsign string) {
+	c.allPositionsMu.Lock()
+	defer c.allPositionsMu.Unlock()
+	if ct := c.allPositions[callsign]; ct != nil {
+		ct.Gone = true
+	}
+}
+
+// noteGroundMovement keeps the last-moved time. Caller holds allPositionsMu.
+func (ct *TacviewContact) noteGroundMovement(now time.Time) {
+	pt := orb.Point{ct.Lon, ct.Lat}
+	if ct.FirstSeenAt.IsZero() || ct.Gone {
+		ct.FirstSeenAt, ct.MovedAt, ct.anchor, ct.Gone = now, time.Time{}, pt, false
+		return
+	}
+	if haversineNm(ct.anchor, pt) >= movedNm {
+		ct.anchor, ct.MovedAt = pt, now
+	}
+}
+
+// runwayFrame places pt relative to the runway: along from the departure
+// threshold toward the far end, and off the centreline, both in nm.
+func runwayFrame(dep, far, pt orb.Point) (along, off, length float64) {
+	k := math.Cos(dep[1] * math.Pi / 180)
+	dx, dy := (far[0]-dep[0])*60*k, (far[1]-dep[1])*60
+	px, py := (pt[0]-dep[0])*60*k, (pt[1]-dep[1])*60
+	length = math.Hypot(dx, dy)
+	if length == 0 {
+		return 0, math.Inf(1), 0
+	}
+	return (px*dx + py*dy) / length, math.Abs(px*dy-py*dx) / length, length
+}
+
+// departureLineAhead lists the traffic callsign has to wait for: on the active
+// runway, or in the line nearer the threshold. Fails open (nil) without
+// Tacview or surveyed runway ends. Caller holds c.mu.
+func (c *ATCController) departureLineAhead(callsign string, s *state.AirfieldState) []lineTraffic {
+	if !c.departureLine || !s.Airfield.RunwaySurveyed {
+		return nil
+	}
+	var dep, far orb.Point
+	found := false
+	for _, p := range s.Airfield.RunwayPairs {
+		switch s.ActiveRunway {
+		case p.Primary.Designator:
+			dep, far, found = p.Primary.ThresholdLatLon, p.Reciprocal.ThresholdLatLon, true
+		case p.Reciprocal.Designator:
+			dep, far, found = p.Reciprocal.ThresholdLatLon, p.Primary.ThresholdLatLon, true
+		}
+	}
+	if !found {
+		return nil
+	}
+	// Jets still queued by radio are sequenced by the tower's own queue.
+	// Counting them here too could hold two jets for each other.
+	queued := map[string]bool{}
+	for _, q := range s.GetDepartureQueueSnapshot() {
+		queued[compactCallsign(q.Callsign)] = true
+	}
+
+	c.allPositionsMu.RLock()
+	defer c.allPositionsMu.RUnlock()
+	now := time.Now()
+	if now.Sub(c.lastFeedAt) > contactFreshFor {
+		return nil // feed is down: these positions are history
+	}
+	onRunway := func(pt orb.Point) (bool, float64) {
+		along, off, length := runwayFrame(dep, far, pt)
+		return off <= runwayHalfWidthNm && along >= -runwayEndNm && along <= length+runwayEndNm, along
+	}
+
+	self := c.lookupContact(callsign)
+	selfOnRunway, selfAlong, selfDist := false, 0.0, math.Inf(1)
+	if self != nil {
+		pt := orb.Point{self.Lon, self.Lat}
+		selfOnRunway, selfAlong = onRunway(pt)
+		selfDist = haversineNm(pt, dep)
+	}
+
+	var ahead []lineTraffic
+	for key, ct := range c.allPositions {
+		if ct == self || ct.Gone || !strings.HasPrefix(ct.ObjType, "Air") ||
+			ct.AltFt-float64(s.Airfield.ElevationFt) > onGroundAGLFt {
+			continue
+		}
+		if queued[compactCallsign(key)] || compactCallsign(key) == compactCallsign(callsign) {
+			continue
+		}
+		pt := orb.Point{ct.Lon, ct.Lat}
+		on, along := onRunway(pt)
+		dist := haversineNm(pt, dep)
+		if !on && dist > lineRadiusNm {
+			continue
+		}
+		if c.isFlightWingman(key, pt) {
+			continue
+		}
+		moved := ct.MovedAt
+		if on && moved.IsZero() {
+			moved = ct.FirstSeenAt // spawned on the runway
+		}
+		if now.Sub(moved) > lineIdle {
+			continue
+		}
+		switch {
+		case selfOnRunway:
+			// Lined up: only traffic further down the runway matters.
+			if !on || along <= selfAlong+lineMarginNm {
+				continue
+			}
+		case on:
+		case self == nil || selfDist > lineRadiusNm:
+			continue // cannot place the caller in the line
+		case strings.Contains(ct.ObjType, "Rotorcraft"):
+			continue // helicopters do not queue for the runway
+		case dist >= selfDist-lineMarginNm:
+			continue
+		}
+		ahead = append(ahead, lineTraffic{callsign: key, objName: ct.UnitName, rolling: on && along > lineupNm})
+	}
+	return ahead
+}
+
+// holdForDepartureLine holds callsign short behind the traffic ahead of it and
+// gives its number, or returns "". Caller holds c.mu.
+func (c *ATCController) holdForDepartureLine(callsign string, ac *state.AircraftState, s *state.AirfieldState) string {
+	ahead := c.departureLineAhead(callsign, s)
+	if len(ahead) == 0 {
+		return ""
+	}
+	s.EnqueueDeparture(ac) // idempotent; checkConflicts releases it
+	names := make([]string, 0, len(ahead))
+	var line []lineTraffic
+	for _, t := range ahead {
+		names = append(names, t.callsign)
+		if !t.rolling {
+			line = append(line, t)
+		}
+	}
+	number := len(line) + 1
+	if pos := s.DeparturePosition(callsign); pos > 1 {
+		number += pos - 1
+	}
+	log.Info().Str("callsign", callsign).Strs("traffic", names).Int("number", number).
+		Msg("departure held — traffic on the runway or ahead in line")
+	runwayOnly := len(line) == 0
+	if runwayOnly {
+		line = ahead
+	}
+	spoken := spokenType(line[0].objName)
+	for _, t := range line {
+		if spokenType(t.objName) != spoken {
+			spoken = ""
+		}
+	}
+	return c.composer.HoldShortForLine(callsign, s.ActiveRunway, number, len(line), spoken, runwayOnly)
+}
+
+// spokenTypes: DCS type-name prefix -> what the tower says. Others are "aircraft".
+var spokenTypes = [][2]string{
+	{"A-10", "A-10"}, {"FA-18", "F-18"}, {"F/A-18", "F-18"}, {"F-16", "F-16"}, {"F-15", "F-15"},
+	{"F-14", "F-14"}, {"F-4", "F-4"}, {"F-5", "F-5"}, {"AV8B", "Harrier"}, {"C-130", "C-130"},
+	{"C-17", "C-17"}, {"KC-135", "KC-135"}, {"KC135", "KC-135"}, {"E-3", "E-3"}, {"E-2", "E-2"},
+	{"S-3", "S-3"}, {"B-52", "B-52"}, {"B-1", "B-1"}, {"M-2000", "Mirage"}, {"Mirage", "Mirage"},
+	{"Tornado", "Tornado"},
+}
+
+func spokenType(objName string) string {
+	for _, t := range spokenTypes {
+		if strings.HasPrefix(objName, t[0]) {
+			return t[1]
+		}
+	}
+	return ""
+}

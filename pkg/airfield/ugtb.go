@@ -28,6 +28,7 @@ var UGTB = &Airfield{
 		"13R": "left", // TODO verify pattern side against ramp location
 		"31L": "left",
 	},
+	RunwaySurveyed: true,
 	RunwayPairs: []RunwayPair{
 		{
 			// Thresholds are real DCS runway edges, not centre ± half length.
