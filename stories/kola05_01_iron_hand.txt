@@ -2,7 +2,7 @@
 # "when" part of each == line decides what sets it off. The options are
 # explained at the top of old/germany_01_iron_hand.txt.
 #
-# Home is Bodo. For v1.3 and later: two targets (one SA-11 radar, one SA-15) and
+# Home is Bodo. For v1.4: two targets (one SA-11 radar, one SA-15) and
 # Fulcrums only. Older ones have four and no HAWG 5, so it stays silent there.
 title: Iron Hand 2005
 theatre: kola
@@ -14,6 +14,8 @@ home: ENBO
 command: Keystone
 tower: Bodo Tower
 set radars: SAM SA-11 NORTH-1, SAM SA-15 KARESUANDO-1
+# the Frogfoots leave for the front when this one dies
+set snowdrift: SAM SA-11 NORTH-1
 set fulcrums: RED SWEEP MiG-29-1, RED SWEEP MiG-29-2
 set frogfoots: RED CAS Su-25-1, RED CAS Su-25-2, RED CAS Su-25-3, RED CAS Su-25-4
 point tanker: 68.73 19.24
@@ -93,7 +95,7 @@ Dodge 1-1: Dodge one one is pushing. Raider, we owe you one.
 Brigade North: Keystone, Brigade North. Pass our thanks to Raider. We are moving east.
 Keystone: Brigade North, Keystone, will do. Raider, you heard the man.
 
-== 19 | The gap opens | command | after 17 +4:00 | unless frogfoots 1
+== 19 | The fight | command | dead snowdrift 1 +1:00 | late 4:00 | unless frogfoots 1
 Hawg 5-1: Keystone, Hawg five one, copy Frogfoots coming west. We are staying low.
 Keystone: Hawg five one, Keystone. All players, check your targets, friendly A-10s in the area.
 

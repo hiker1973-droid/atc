@@ -29,7 +29,7 @@ func TestOnlyCurrentStoriesListed(t *testing.T) {
 	}
 }
 
-// Germany 2005 v1.4 flown through: two targets open the gap, not four.
+// Germany 2005 v1.5 flown through: two targets open the gap, not four.
 func TestGermany2005IronHand(t *testing.T) {
 	s, err := Load("../../stories/germany05_01_iron_hand_v14.txt")
 	if err != nil {
@@ -64,9 +64,7 @@ func TestGermany2005IronHand(t *testing.T) {
 	w.want("14")
 	w.kill("SAM SA-11 NORTH-1")
 	w.run(130)
-	w.want("17 18")
-	w.run(130)
-	w.want("19")
+	w.want("17 19 18") // SA-11 last: the Frogfoots come west now
 	w.at("R", 49.6, 8.0, 9000)
 	w.run(3)
 	w.want("21")

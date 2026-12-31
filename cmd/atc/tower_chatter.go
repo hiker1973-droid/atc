@@ -40,7 +40,7 @@ var aiCallMaxAge = map[controller.AICallKind]time.Duration{
 	controller.AIStartup:  60 * time.Second,
 	controller.AITaxi:     45 * time.Second,
 	controller.AIReady:    25 * time.Second,
-	controller.AIAirborne: 40 * time.Second,
+	controller.AIAirborne: 60 * time.Second,
 	controller.AIHandoff:  40 * time.Second,
 }
 
