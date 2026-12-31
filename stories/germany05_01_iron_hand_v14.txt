@@ -1,8 +1,9 @@
 # Radio story for Germany 2005, Mission 01, Iron Hand, v1.3 and later: two
 # targets (one SA-11 radar, one SA-15), Fulcrums only. Older 2005 missions have
 # four and no HAWG 5, so this one stays silent there. Edit the words freely; the
-# options are explained at the top of germany_01_iron_hand.txt.
+# options are explained at the top of old/germany_01_iron_hand.txt.
 title: Iron Hand 2005 v1.4
+replaces: germany05_01_iron_hand
 theatre: germany
 mission: GER05_01_IRON_HAND
 # must be in the mission, or the story stays silent

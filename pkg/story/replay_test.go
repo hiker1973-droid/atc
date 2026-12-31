@@ -13,7 +13,7 @@ import (
 
 func ironHand(t *testing.T) *Story {
 	t.Helper()
-	s, err := Load("../../stories/germany_01_iron_hand.txt")
+	s, err := Load("../../stories/old/germany_01_iron_hand.txt")
 	if err != nil {
 		t.Fatal(err)
 	}

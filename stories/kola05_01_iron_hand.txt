@@ -1,6 +1,6 @@
 # Radio story for Kola 2005, Mission 01, Iron Hand. Edit the words freely; the
 # "when" part of each == line decides what sets it off. The options are
-# explained at the top of germany_01_iron_hand.txt.
+# explained at the top of old/germany_01_iron_hand.txt.
 #
 # Home is Bodo. For v1.3 and later: two targets (one SA-11 radar, one SA-15) and
 # Fulcrums only. Older ones have four and no HAWG 5, so it stays silent there.

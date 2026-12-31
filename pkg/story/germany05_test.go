@@ -1,6 +1,33 @@
 package story
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// The dashboard lists only the missions being run: no 1988, and not the older
+// 2005 story that is still on the server.
+func TestOnlyCurrentStoriesListed(t *testing.T) {
+	dir := t.TempDir()
+	files, _ := filepath.Glob("../../stories/*.txt")
+	for _, f := range files {
+		b, _ := os.ReadFile(f)
+		os.WriteFile(filepath.Join(dir, filepath.Base(f)), b, 0644)
+		if filepath.Base(f) == "germany05_01_iron_hand_v14.txt" {
+			os.WriteFile(filepath.Join(dir, "germany05_01_iron_hand.txt"), []byte(strings.Replace(string(b), "replaces:", "# ", 1)), 0644)
+		}
+	}
+	all, errs := Dir(dir)
+	var ids []string
+	for _, s := range all {
+		ids = append(ids, s.ID)
+	}
+	if got := strings.Join(ids, " "); len(errs) > 0 || got != "germany05_01_iron_hand_v14 kola05_01_iron_hand" {
+		t.Fatalf("listed %q, errors %v", got, errs)
+	}
+}
 
 // Germany 2005 v1.4 flown through: two targets open the gap, not four.
 func TestGermany2005IronHand(t *testing.T) {

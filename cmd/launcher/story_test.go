@@ -12,7 +12,7 @@ func TestStoryStartStopPlay(t *testing.T) {
 	old := rootDir
 	rootDir = t.TempDir()
 	defer func() { rootDir = old }()
-	b, err := os.ReadFile("../../stories/germany_01_iron_hand.txt")
+	b, err := os.ReadFile("../../stories/old/germany_01_iron_hand.txt")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -263,7 +263,7 @@ func TestStoryFiles(t *testing.T) {
 }
 
 func TestParseCatchesMistakes(t *testing.T) {
-	b, err := os.ReadFile(filepath.Join("../../stories", "germany_01_iron_hand.txt"))
+	b, err := os.ReadFile(filepath.Join("../../stories/old", "germany_01_iron_hand.txt"))
 	if err != nil {
 		t.Fatal(err)
 	}

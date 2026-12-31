@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -48,18 +49,21 @@ type trigger struct {
 
 // Story is one parsed file.
 type Story struct {
-	ID      string            `json:"id"` // file name without .txt
-	Title   string            `json:"title"`
-	Theatre string            `json:"theatre"`
-	Mission string            `json:"mission"` // part of the .miz name
-	Command string            `json:"command"`
-	Tower   string            `json:"tower"`
-	Home    string            `json:"home"` // ICAO whose tower speaks
-	Players string            `json:"-"`
-	Not     string            `json:"-"` // a mission name that is not this one
-	Proof   string            `json:"-"` // a unit the right mission has
-	Voices  map[string]string `json:"-"`
-	Lines   []*Line           `json:"lines"`
+	ID      string `json:"id"` // file name without .txt
+	Title   string `json:"title"`
+	Theatre string `json:"theatre"`
+	Mission string `json:"mission"` // part of the .miz name
+	Command string `json:"command"`
+	Tower   string `json:"tower"`
+	Home    string `json:"home"` // ICAO whose tower speaks
+	Players string `json:"-"`
+	Not     string `json:"-"` // a mission name that is not this one
+	Proof   string `json:"-"` // a unit the right mission has
+	// Replaces is the id of an older story this one takes the place of; Dir
+	// leaves that one out.
+	Replaces string            `json:"-"`
+	Voices   map[string]string `json:"-"`
+	Lines    []*Line           `json:"lines"`
 
 	sets   map[string][]string
 	points map[string]orb.Point
@@ -67,7 +71,8 @@ type Story struct {
 
 const defaultLate = 180
 
-// Dir lists the stories in dir, good ones only; bad files come back as errors.
+// Dir lists the current stories in dir, good ones only; bad files come back as
+// errors. Retired stories live in the "old" folder, which is not read.
 func Dir(dir string) (out []*Story, errs []error) {
 	files, _ := filepath.Glob(filepath.Join(dir, "*.txt"))
 	sort.Strings(files)
@@ -79,7 +84,11 @@ func Dir(dir string) (out []*Story, errs []error) {
 		}
 		out = append(out, s)
 	}
-	return out, errs
+	replaced := map[string]bool{}
+	for _, s := range out {
+		replaced[s.Replaces] = true
+	}
+	return slices.DeleteFunc(out, func(s *Story) bool { return replaced[s.ID] }), errs
 }
 
 func Load(path string) (*Story, error) {
@@ -148,6 +157,8 @@ func Parse(text string) (*Story, error) {
 			s.Not = val
 		case "proof":
 			s.Proof = val
+		case "replaces":
+			s.Replaces = val
 		case "title":
 			s.Title = val
 		case "theatre":
