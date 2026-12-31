@@ -222,7 +222,7 @@ func atisLoop(ctx context.Context, station *atisStation, apiKey, eamPassword, sr
 	}
 
 	srsHost, srsPort, _ := net.SplitHostPort(srsAddr)
-	lastKey := ""
+	lastKey, usualAdvisory := "", station.Advisory
 	ticker := time.NewTicker(time.Duration(broadcastIntervalSec) * time.Second)
 	defer ticker.Stop()
 
@@ -286,7 +286,8 @@ func atisLoop(ctx context.Context, station *atisStation, apiKey, eamPassword, sr
 			}
 		}
 
-		currentKey := state.weatherKey()
+		station.Advisory = atisAdvisory(usualAdvisory, roleTheatre, installDir())
+		currentKey := state.weatherKey() + station.Advisory
 		weatherChanged := currentKey != lastKey
 
 		// Regenerate TTS if weather changed or no cache yet - or replay the
@@ -586,10 +587,21 @@ func isGermanyMap(m string) bool {
 // atisStationsForMap returns the ATIS station set for a theatre. Paired-tower
 // stations (those whose ICAO is in towerDashboardPortByICAO) mirror their
 // tower's live runway; advisory-only stations (Liwa/Kish) keep static text.
+const atisWarAdvisory = "NATO combat air operations in progress. Advise information on initial contact."
+
+// atisAdvisory is usual, or the war one while a mission with a radio story is
+// loaded: Kola flies both training and war missions.
+func atisAdvisory(usual, theatre, dir string) string {
+	if storyMissionLoaded(theatre, dir) {
+		return atisWarAdvisory
+	}
+	return usual
+}
+
 func atisStationsForMap(m string) []*atisStation {
 	advisory := "vSFG-7 training flights in area. Advise information on initial contact."
 	if isGermanyMap(m) { // it is a war there (operator 2026-12-30: "not say vSFG-7 training flights")
-		advisory = "NATO combat air operations in progress. Advise information on initial contact."
+		advisory = atisWarAdvisory
 	}
 	switch strings.ToLower(strings.TrimSpace(m)) {
 	case "ca", "caucasus", "blacksea", "black-sea", "black sea":

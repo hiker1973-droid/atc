@@ -84,7 +84,11 @@ type storyStation struct {
 
 // loadStory is the story for this theatre (and, for a tower, this field).
 func loadStory(id, theatre, icao string) *story.Story {
-	all, errs := story.Dir(filepath.Join(installDir(), "stories"))
+	return loadStoryIn(filepath.Join(installDir(), "stories"), id, theatre, icao)
+}
+
+func loadStoryIn(dir, id, theatre, icao string) *story.Story {
+	all, errs := story.Dir(dir)
 	for _, err := range errs {
 		log.Warn().Err(err).Msg("Radio story file not usable")
 	}
@@ -99,12 +103,32 @@ func loadStory(id, theatre, icao string) *story.Story {
 // storyMissionFits: the DCS server has the story's mission loaded, as far as
 // its hook says.
 func storyMissionFits(s *story.Story, dir string) bool {
+	name := storyMission(dir)
+	return name == "" || s.Fits(name)
+}
+
+func storyMission(dir string) string {
 	b, err := os.ReadFile(filepath.Join(dir, "current_mission.txt"))
 	name := strings.TrimSpace(string(b))
 	if err != nil || name == "" {
-		return true
+		return ""
 	}
-	return s.Fits(filepath.Base(strings.ReplaceAll(name, `\`, "/")))
+	return filepath.Base(strings.ReplaceAll(name, `\`, "/"))
+}
+
+// storyMissionLoaded: the loaded mission is known and has a story here.
+func storyMissionLoaded(theatre, dir string) bool {
+	name := storyMission(dir)
+	if name == "" {
+		return false
+	}
+	all, _ := story.Dir(filepath.Join(dir, "stories"))
+	for _, s := range all {
+		if s.Theatre == theatre && s.Fits(name) {
+			return true
+		}
+	}
+	return false
 }
 
 func readStoryControl(dir string) (c storyControl) {

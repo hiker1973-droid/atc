@@ -93,3 +93,26 @@ func TestGermanyATISIsAtWar(t *testing.T) {
 		t.Error("the other theatres' advisory changed")
 	}
 }
+
+func TestKolaATISAtWarOnlyInTheStoryMission(t *testing.T) {
+	dir := t.TempDir()
+	b, err := os.ReadFile("../../stories/kola05_01_iron_hand.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.Mkdir(filepath.Join(dir, "stories"), 0755)
+	os.WriteFile(filepath.Join(dir, "stories", "kola05_01_iron_hand.txt"), b, 0644)
+	const usual = "vSFG-7 training flights in area."
+	for miz, war := range map[string]bool{"": false, `C:\M\vSFG7_KOLA05_01_IRON_HAND_v1.0.miz`: true,
+		`C:\M\Foothold_Ko_6.6.0_vSFG7_v1.92.miz`: false, `C:\M\vSFG-7_Training_Mission_KO V1.64.miz`: false,
+		`C:\M\vSFG7_GER05_01_IRON_HAND_v1.2.miz`: false} {
+		os.WriteFile(filepath.Join(dir, "current_mission.txt"), []byte(miz), 0644)
+		if got := atisAdvisory(usual, "kola", dir); (got == atisWarAdvisory) != war {
+			t.Errorf("%q: %q", miz, got)
+		}
+	}
+	s := loadStoryIn(filepath.Join(dir, "stories"), "", "kola", "ENBO")
+	if s == nil || airfield.TheatreOfICAO("ENBO") != "kola" {
+		t.Error("Bodo Tower does not find its story")
+	}
+}
