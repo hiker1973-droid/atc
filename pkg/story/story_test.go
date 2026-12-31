@@ -226,6 +226,18 @@ func TestStartedInFlightSkipsTheRampTalk(t *testing.T) {
 	}
 }
 
+// The 2005 Iron Hand can carry the same file name but has other SAMs.
+func TestOtherMissionStaysSilent(t *testing.T) {
+	w := newWorld(t, "command")
+	w.add("SAM SA-11 NORTH-1", "SAM SA-11 NORTH", sam, 50.99, 10.39, 900)
+	w.add("Raider 302| Jedi", "RAIDER 1", jet, 49.4415, 7.5978, 780)
+	w.run(700)
+	w.want("")
+	if !w.e.WrongMission() {
+		t.Error("not reported as the wrong mission")
+	}
+}
+
 // Every story file in the repo must load.
 func TestStoryFiles(t *testing.T) {
 	all, errs := Dir("../../stories")

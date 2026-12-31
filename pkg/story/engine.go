@@ -99,6 +99,9 @@ func (e *Engine) Next() *Line {
 	if !e.run || d.fresh || d.settling {
 		return nil
 	}
+	if !e.proven() {
+		return nil
+	}
 	now := d.f.Now
 	if e.V.Started < 0 {
 		e.V.Started = now
@@ -149,6 +152,18 @@ func (e *Engine) Next() *Line {
 	}
 	sort.SliceStable(due, func(i, j int) bool { return left(due[i]) < left(due[j])-orderGap })
 	return due[0]
+}
+
+func (e *Engine) proven() bool {
+	_, ok := e.Feed.f.Seen[e.S.Proof]
+	return ok || e.S.Proof == ""
+}
+
+// WrongMission: the feed has settled and the story's proof unit never appeared.
+func (e *Engine) WrongMission() bool {
+	e.Feed.mu.Lock()
+	defer e.Feed.mu.Unlock()
+	return !e.Feed.fresh && !e.Feed.settling && !e.proven()
 }
 
 // StillFits is asked again just before a line goes on the air.

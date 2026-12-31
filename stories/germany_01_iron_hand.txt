@@ -20,6 +20,9 @@
 title: Iron Hand
 theatre: germany
 mission: IRON_HAND
+not mission: GER05
+# must be in the mission, or the story stays silent (the 2005 Iron Hand has SA-11s)
+proof: SAM SA-6 NORTH-1
 players: RAIDER 1
 home: ETAR
 command: Keystone
@@ -32,7 +35,7 @@ point push: 50.86 9.60
 voice Colt 1-1: eric
 voice Hawg 1-1: brian
 voice Dodge 1-1: adam
-voice Chinook 1-1: hank
+voice Rough Rider 1: hank
 voice Victory Main: george
 voice Boxer 1-1: roger
 voice Gopher 2-1: charlie
@@ -51,13 +54,13 @@ Ramstein Tower: All stations, Ramstein Tower. Airfield is alert yellow. Normal o
 Boxer 1-1: Keystone, Boxer one one, flight of four F-16s, on station up north.
 Keystone: Boxer one one, Keystone, copy. Quiet so far, stay sharp.
 
-== 5 | Getting ready | tower | airborne CHINOOK 1 +3:00 | late 5:00
-Chinook 1-1: Ramstein Tower, Chinook one one, wounded aboard, holding north of the field for the hospital pad.
-Ramstein Tower: Chinook one one, Ramstein Tower, copy wounded aboard. Medics are standing by.
+== 5 | Getting ready | tower | airborne ROUGH RIDER 1 +3:00 | late 5:00
+Rough Rider 1: Ramstein Tower, Rough Rider one, wounded aboard, holding north of the field for the hospital pad.
+Ramstein Tower: Rough Rider one, Ramstein Tower, copy wounded aboard. Medics are standing by.
 
 == 6 | The others launch | command | airborne COLT 1 +3:00 | late 5:00
-Colt 1-1: Keystone, Colt one one, two F-15s, CAP is set over Ramstein.
-Keystone: Colt one one, Keystone, copy. Nobody touches that field.
+Colt 1-1: Keystone, Colt one one, two F-15s airborne, outbound for our CAP up north.
+Keystone: Colt one one, Keystone, copy. Boxer will be glad of the company.
 
 == 7 | The others launch | command | airborne DODGE 1 +3:00 | late 5:00 | unless radars 3
 Dodge 1-1: Keystone, Dodge one one, four F-4s airborne with iron for Eisenach.
@@ -134,7 +137,7 @@ Boxer 1-1: Keystone, Boxer one one, still quiet up north.
 Keystone: Boxer one one, Keystone, enjoy it while it lasts.
 
 == S2 | Quiet stretches | command | spare +6:00 | needs 6
-Colt 1-1: Keystone, Colt one one, nothing seen over Ramstein.
+Colt 1-1: Keystone, Colt one one, on station up north, nothing seen.
 Keystone: Colt one one, Keystone, copy.
 
 == S3 | Quiet stretches | command | spare +6:00 | needs 2

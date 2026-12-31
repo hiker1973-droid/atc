@@ -131,6 +131,7 @@ function draw() {
     + `<span>Mission: <b>${esc(view.mission || 'unknown')}</b></span>` + (cmd.up ? `<span>Mission time: <b>${clock(cmd.now)}</b></span>` : '');
   if (view.errors) say('A story file has a mistake: ' + view.errors.join('; '), 'bad');
   else if (s && !view.fits[s.id]) say('This story is for a different mission from the one loaded.', 'warn');
+  else if (on && (cmd.note || twr.note)) say(cmd.note || twr.note, 'warn');
   else if (s && !(cmd.up && twr.up)) say('Start the ' + s.theatre[0].toUpperCase() + s.theatre.slice(1) + ' roles on the Dashboard first.', 'warn');
   else if (on && !cmd.pilot) say('Waiting for a pilot to get in a jet.', 'warn');
   else say('', '');

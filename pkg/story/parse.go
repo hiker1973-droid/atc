@@ -56,6 +56,8 @@ type Story struct {
 	Tower   string            `json:"tower"`
 	Home    string            `json:"home"` // ICAO whose tower speaks
 	Players string            `json:"-"`
+	Not     string            `json:"-"` // a mission name that is not this one
+	Proof   string            `json:"-"` // a unit the right mission has
 	Voices  map[string]string `json:"-"`
 	Lines   []*Line           `json:"lines"`
 
@@ -142,6 +144,10 @@ func Parse(text string) (*Story, error) {
 			continue
 		}
 		switch word, rest, _ := strings.Cut(key, " "); word {
+		case "not":
+			s.Not = val
+		case "proof":
+			s.Proof = val
 		case "title":
 			s.Title = val
 		case "theatre":
@@ -204,6 +210,12 @@ func (s *Story) check(ids map[string]bool) error {
 		}
 	}
 	return nil
+}
+
+// Fits reports whether a mission file name is this story's mission.
+func (s *Story) Fits(miz string) bool {
+	miz = strings.ToUpper(miz)
+	return strings.Contains(miz, strings.ToUpper(s.Mission)) && (s.Not == "" || !strings.Contains(miz, strings.ToUpper(s.Not)))
 }
 
 // Own is the station SkyEye itself speaks as on the line's frequency.

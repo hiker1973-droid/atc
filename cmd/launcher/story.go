@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 	"time"
 
@@ -89,7 +88,7 @@ func buildStoryView() storyView {
 	}
 	for _, s := range all {
 		v.Stories = append(v.Stories, s)
-		v.Fits[s.ID] = v.Mission == "" || strings.Contains(strings.ToUpper(v.Mission), strings.ToUpper(s.Mission))
+		v.Fits[s.ID] = v.Mission == "" || s.Fits(v.Mission)
 	}
 	for _, key := range []string{"command", "tower"} {
 		var r storyReport

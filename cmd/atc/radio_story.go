@@ -104,7 +104,7 @@ func storyMissionFits(s *story.Story, dir string) bool {
 	if err != nil || name == "" {
 		return true
 	}
-	return strings.Contains(strings.ToUpper(filepath.Base(strings.ReplaceAll(name, `\`, "/"))), strings.ToUpper(s.Mission))
+	return s.Fits(filepath.Base(strings.ReplaceAll(name, `\`, "/")))
 }
 
 func readStoryControl(dir string) (c storyControl) {
@@ -171,7 +171,7 @@ func runRadioStory(ctx context.Context, apiKey, theatre, icao string, st storySt
 			fits = storyMissionFits(s, dir)
 		}
 		note := ""
-		if !fits {
+		if !fits || e.WrongMission() {
 			note = "The server has a different mission loaded"
 		}
 		e.Control(ctl.Run && fits, ctl.Session)

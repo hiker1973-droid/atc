@@ -31,11 +31,12 @@ func TestStoryVoicesExist(t *testing.T) {
 
 func TestStoryMissionFits(t *testing.T) {
 	dir := t.TempDir()
-	s := &story.Story{Mission: "IRON_HAND"}
+	s := &story.Story{Mission: "IRON_HAND", Not: "GER05"}
 	if !storyMissionFits(s, dir) {
 		t.Error("no hook file: want allowed")
 	}
-	for name, want := range map[string]bool{`C:\Missions\vSFG7_GCW_01_IRON_HAND_v1.18.miz`: true, `C:\Missions\vSFG7_GCW_02_X.miz`: false} {
+	for name, want := range map[string]bool{`C:\Missions\vSFG7_GCW_01_IRON_HAND_v1.18.miz`: true, `C:\Missions\vSFG7_GCW_02_X.miz`: false,
+		`C:\Missions\S1_01_IRON_HAND.miz`: true, `C:\Missions\vSFG7_GER05_01_IRON_HAND_v1.1.miz`: false} {
 		os.WriteFile(filepath.Join(dir, "current_mission.txt"), []byte(name), 0644)
 		if got := storyMissionFits(s, dir); got != want {
 			t.Errorf("%s: %v, want %v", name, got, want)
