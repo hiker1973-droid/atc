@@ -3287,6 +3287,21 @@ type weatherPacket struct {
 //
 // We parse position, altitude and IAS for each aircraft and call UpdatePosition.
 
+// missionClock spots a new mission in the feed. Restarting the same mission
+// keeps its ReferenceTime, so the clock running backwards counts too.
+type missionClock struct {
+	ref    time.Time
+	offset float64
+}
+
+func (m *missionClock) restarted(ref time.Time, offset float64) bool {
+	is := !m.ref.IsZero() && (!ref.Equal(m.ref) || offset < m.offset-5)
+	m.ref, m.offset = ref, offset
+	return is
+}
+
+var tacviewReconnect = 10 * time.Second // shortened by tests
+
 func tacviewLoop(ctx context.Context, addr string, atcCtrl *controller.ATCController, connected *int32, lastData *int64) {
 	// Object registries persist across reconnects — Tacview resends full state on reconnect
 	objects := make(map[string]string)
@@ -3305,6 +3320,7 @@ func tacviewLoop(ctx context.Context, addr string, atcCtrl *controller.ATCContro
 		hasPos                    bool
 	}
 	positions := make(map[string]*objData)
+	var clock missionClock
 
 	for {
 		select {
@@ -3373,6 +3389,10 @@ func tacviewLoop(ctx context.Context, addr string, atcCtrl *controller.ATCContro
 				if !refTime.IsZero() {
 					var offset float64
 					if _, err := fmt.Sscanf(line[1:], "%f", &offset); err == nil {
+						if clock.restarted(refTime, offset) {
+							log.Info().Msg("Tacview: new mission - forgetting the last one's aircraft")
+							atcCtrl.NewMission()
+						}
 						atcCtrl.SetMissionTime(refTime.Add(time.Duration(offset * float64(time.Second))))
 					}
 				}
@@ -3592,7 +3612,7 @@ func tacviewLoop(ctx context.Context, addr string, atcCtrl *controller.ATCContro
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(10 * time.Second):
+		case <-time.After(tacviewReconnect):
 		}
 	}
 }

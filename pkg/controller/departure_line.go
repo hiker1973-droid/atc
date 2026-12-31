@@ -69,6 +69,20 @@ func (c *ATCController) MarkGone(callsign string) {
 	}
 }
 
+// NewMission drops what the last mission left behind. DCS closes the Tacview
+// link on a restart without removing its objects, so without this the same AI
+// flights count as having made their calls already (Night, 2026-12-31).
+func (c *ATCController) NewMission() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.allPositionsMu.Lock()
+	defer c.allPositionsMu.Unlock()
+	for _, ct := range c.allPositions {
+		ct.Gone = true
+	}
+	c.aiFlights = nil
+}
+
 // noteGroundMovement keeps the last-moved time. Caller holds allPositionsMu.
 func (ct *TacviewContact) noteGroundMovement(now time.Time) {
 	pt := orb.Point{ct.Lon, ct.Lat}

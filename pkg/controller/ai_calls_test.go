@@ -102,6 +102,18 @@ func TestAICalls(t *testing.T) {
 		taxiTo(c, "COLT 1-1", "F-15C", air, 0.5, 0) // back, taxiing in
 		eq(t, poll(c))
 	})
+	t.Run("mission restarted without removing its objects", func(t *testing.T) {
+		c := setup(t)
+		taxiTo(c, "COLT 1-1", "F-15C", air, 0.5, 0)
+		eq(t, poll(c), "taxi Colt one one 1 false")
+		c.NewMission()
+		eq(t, poll(c))
+		taxiTo(c, "Raider 11", "FA-18C_hornet", air, 0.6, 0)
+		taxiTo(c, "COLT 1-1", "F-15C", air, 0.5, 0)
+		eq(t, poll(c), "taxi Colt one one 1 false")
+		taxiTo(c, "COLT 1-1", "F-15C", air, 0.1, 0)
+		eq(t, poll(c), "ready Colt one one 1 false")
+	})
 	t.Run("behind other traffic", func(t *testing.T) {
 		c := setup(t)
 		taxiTo(c, "HAWG 1-1", "A-10A", air, 0, -0.8)
