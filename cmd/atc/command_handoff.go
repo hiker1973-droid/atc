@@ -610,6 +610,7 @@ func runMiniTacview(ctx context.Context, addr string, store *tacviewPositions) {
 		conn.Write([]byte("XtraLib.Stream.0\nTacview.RealTimeTelemetry.0\nvSFG7-Command\n0\x00"))
 
 		parser := newMiniTacviewParser(store)
+		storyTacviewConnected()
 		scanner := bufio.NewScanner(conn)
 		scanner.Buffer(make([]byte, 65536), 65536)
 		for scanner.Scan() {
@@ -620,6 +621,7 @@ func runMiniTacview(ctx context.Context, addr string, store *tacviewPositions) {
 				return
 			default:
 			}
+			storyTacview(scanner.Text())
 			parser.handleLine(scanner.Text())
 		}
 		conn.Close()

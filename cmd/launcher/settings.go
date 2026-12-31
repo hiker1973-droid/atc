@@ -267,7 +267,7 @@ func settingsSnapshot() map[string]any {
 				HandoffName: af.HandoffCallsign, Override: o.Fields[af.ICAO],
 			}
 			// Mirrors cmd/atc commandHandoffFollows.
-			if cmdOv.Freq > 0 && !cmdOv.Off && strings.EqualFold(af.HandoffCallsign, "command") && fv.Override.Handoff == 0 {
+			if cmdOv.Freq > 0 && !cmdOv.Off && af.HandsOffToCommand() && fv.Override.Handoff == 0 {
 				fv.Handoff, fv.HandoffFollows = cmdOv.Freq, true
 			}
 			switch a := rc.Theatres[t.Key].ATIS[af.ICAO]; {

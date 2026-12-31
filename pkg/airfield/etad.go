@@ -17,7 +17,7 @@ var ETAD = &Airfield{
 	ATISFreqMHz:     248.05, // UHF ATIS; simulcast VHF 128.02
 	DepartureDistNm: 7,
 	DepartureAngels: 3,
-	HandoffCallsign: "command",
+	HandoffCallsign: "Keystone",
 	HandoffFreqMHz:  282.000,
 	HandoffPreset:   "channel one",
 	BreakDirections: map[string]string{

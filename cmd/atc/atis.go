@@ -575,11 +575,22 @@ func atisSecondLangForMap(m string) (string, bool) {
 	}
 }
 
+func isGermanyMap(m string) bool {
+	switch strings.ToLower(strings.TrimSpace(m)) {
+	case "germany", "de", "coldwargermany", "cold-war-germany", "cwg":
+		return true
+	}
+	return false
+}
+
 // atisStationsForMap returns the ATIS station set for a theatre. Paired-tower
 // stations (those whose ICAO is in towerDashboardPortByICAO) mirror their
 // tower's live runway; advisory-only stations (Liwa/Kish) keep static text.
 func atisStationsForMap(m string) []*atisStation {
-	const advisory = "vSFG-7 training flights in area. Advise information on initial contact."
+	advisory := "vSFG-7 training flights in area. Advise information on initial contact."
+	if isGermanyMap(m) { // it is a war there (operator 2026-12-30: "not say vSFG-7 training flights")
+		advisory = "NATO combat air operations in progress. Advise information on initial contact."
+	}
 	switch strings.ToLower(strings.TrimSpace(m)) {
 	case "ca", "caucasus", "blacksea", "black-sea", "black sea":
 		return []*atisStation{

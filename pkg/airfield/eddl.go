@@ -18,7 +18,7 @@ var EDDL = &Airfield{
 	ATISFreqMHz:     248.70, // UHF ATIS; simulcast VHF 128.35
 	DepartureDistNm: 7,
 	DepartureAngels: 3,
-	HandoffCallsign: "command",
+	HandoffCallsign: "Keystone",
 	HandoffFreqMHz:  282.000,
 	HandoffPreset:   "channel one",
 	BreakDirections: map[string]string{

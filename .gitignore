@@ -70,3 +70,6 @@ command_static.ogg
 # Briefing page: saved briefs (they name every enemy unit) and tail numbers
 briefs/
 briefing-roster.json
+# radio story: the launcher's Start/Stop and the stations' reports
+radio_story*.json
+radio_story*.json.tmp

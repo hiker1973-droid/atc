@@ -34,6 +34,7 @@ var radioCheckPhrases = []string{"radio check", "comm check", "comms check", "co
 // extractCallsignSkippingAddress takes the first exact prefix followed by a
 // space or comma, so "union marshal" would not match "Union Marshall".
 var commandAddresses = []string{"vsfg-7-command", "vsfg 7 command", "red-command", "red command", "commander", "command",
+	"keystone", "key stone", // Command in the Germany missions (operator 2026-12-30)
 	"union marshall", "union marshal", "unit marshall", "marshall", "marshal",
 	"deck boss", "deckboss", "hitman 1-1", "hitman one one", "hitman",
 	"overlord actual", "overlord"}
@@ -47,6 +48,15 @@ var flightOfRe = regexp.MustCompile(`\bflight of (?:two|three|four|five|six|[2-6
 var fillerCallsignWords = map[string]bool{"and": true, "the": true, "uh": true, "um": true,
 	"this": true, "is": true, "with": true, "a": true, "an": true, "of": true, "on": true,
 	"to": true, "at": true, "in": true, "er": true, "ah": true, "it": true, "its": true}
+
+// commandPromptName is Command's name for Whisper: a squadron name like
+// vSFG-7-Command helps nobody, a spoken one (Keystone) does.
+func commandPromptName() string {
+	if strings.Contains(strings.ToLower(flagCommandName), "command") {
+		return "Command"
+	}
+	return "Command, " + flagCommandName
+}
 
 // commandCallsign repairs a callsign whose word is a filler: the one Tacview
 // contact with that number, else the number alone.
@@ -207,7 +217,7 @@ func commandLoop(ctx context.Context, srsAddr string, freqMHz float64, channelNa
 		}
 	}
 	voiceNetLoop(ctx, srsAddr, freqMHz, channelName, apiKey, eamPassword, commandVoice(voice), externalAudioPath,
-		"Command, Raider, Venom, Viper, request tasking, fence in, fence out, air to ground, copy, IP Falcon, Granite, Hammer, Indigo, Javelin, "+rangeAreaWhisperWords,
+		commandPromptName()+", Raider, Venom, Viper, request tasking, fence in, fence out, air to ground, copy, IP Falcon, Granite, Hammer, Indigo, Javelin, "+rangeAreaWhisperWords,
 		inFlight,
 		func(text string) (string, string) {
 			// Another role's address is skipped too: on 2026-10-15 a pilot on the
@@ -398,7 +408,7 @@ func voiceNetLoop(ctx context.Context, srsAddr string, freqMHz float64, channelN
 				for origin, tx := range transmissions {
 					silent := now.Sub(tx.lastPacket) > 400*time.Millisecond
 					tooLong := !tx.firstPacket.IsZero() && now.Sub(tx.firstPacket) > 20*time.Second
-					if silent && isChatterCall(srsNames.name(origin)) {
+					if name := srsNames.name(origin); silent && (isChatterCall(name) || towerChatter.isName(name)) {
 						delete(transmissions, origin) // our own made-up traffic
 						continue
 					}

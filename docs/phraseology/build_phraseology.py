@@ -465,7 +465,7 @@ def build():
         rows = []
         for tw in t["towers"]:
             rows.append((tw["name"], f3(tw["freq"]), "Two-way", "Callsign: %s" % tw["name"]))
-        rows.append(("Command", f3(t["command"]), "Two-way", "Callsign: vSFG-7-Command"))
+        rows.append(("Command", f3(t["command"]), "Two-way", "Callsign: Keystone (or \"Command\")" if t["key"] == "germany" else "Callsign: vSFG-7-Command"))
         if t.get("jtac"):
             note = "9-line targets 1-3" if t.get("jtac2") else "9-line training targets"
             rows.append(("Hitman 1-1  -  JTAC", f3(t["jtac"]) + " FM", "Two-way", note))
@@ -481,7 +481,7 @@ def build():
             note = "KC-135 MPRS, TACAN 51Y, angels 20" if t["key"] == "germany" else "KC-130, TACAN 51Y, angels 13"
             rows.append(("Texaco 1-1  -  Tanker", f3(t["tanker"]), "Two-way", note))
         if t.get("tanker2"):
-            rows.append(("Texaco 3-1  -  Tanker", f3(t["tanker2"]), "Two-way", "KC-135 MPRS, TACAN 53Y, angels 24"))
+            rows.append(("Texaco 3-1  -  Tanker", f3(t["tanker2"]), "Two-way", "KC-135 MPRS, TACAN 53Y, angels %d" % (20 if t["key"] == "germany" else 24)))
         if t.get("gci"):
             note = "Picture, threats, bogey dope"
             if t["key"] == "kola":

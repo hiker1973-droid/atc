@@ -75,14 +75,11 @@ func (t *towerChatterState) isName(srsName string) bool {
 // as someone using the net. An origin with no name yet while an AI pilot is
 // speaking is that pilot: its SRS client has only just joined.
 func (t *towerChatterState) dropAudio(srsName string) bool {
-	if t.isName(srsName) {
+	if t.ownPilot(srsName) {
 		return true
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if srsName == "" && t.onAir {
-		return true
-	}
 	if srsName != flagAirfield+"-ATC" { // our own reply coming back is nobody calling
 		t.heard = time.Now()
 	}
@@ -95,6 +92,17 @@ func (t *towerChatterState) isEcho(text string) bool {
 	freq := t.freq
 	t.mu.Unlock()
 	return freq != 0 && isOwnEcho(freq, text)
+}
+
+// ownPilot is true for one of our AI pilots, or a client with no name yet while
+// one is speaking.
+func (t *towerChatterState) ownPilot(srsName string) bool {
+	if t.isName(srsName) {
+		return true
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return srsName == "" && t.onAir
 }
 
 func (t *towerChatterState) setOnAir(name string, on bool) {
@@ -117,6 +125,11 @@ func (t *towerChatterState) allowed(dir string, now time.Time) bool {
 	if _, err := os.Stat(filepath.Join(dir, towerChatterOffFile)); err == nil {
 		return false
 	}
+	return t.netQuiet(now)
+}
+
+// netQuiet: nobody has spoken for a moment, us included.
+func (t *towerChatterState) netQuiet(now time.Time) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return !ownTXOnAir(t.freq) && now.Sub(t.heard) >= towerChatterQuiet && now.Sub(t.ended) >= towerChatterGap

@@ -19,7 +19,7 @@ var ETAR = &Airfield{
 	ATISFreqMHz:     248.00, // UHF ATIS (COMM1); also simulcast VHF 128.00
 	DepartureDistNm: 7,
 	DepartureAngels: 3,
-	HandoffCallsign: "command",
+	HandoffCallsign: "Keystone",
 	HandoffFreqMHz:  282.000,
 	HandoffPreset:   "channel one", // COMMAND is COMM1 P1 on the Germany presets
 	BreakDirections: map[string]string{

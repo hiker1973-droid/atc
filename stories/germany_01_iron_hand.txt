@@ -1,0 +1,146 @@
+# Radio story for Mission 01, Iron Hand. Edit the words freely; the "when"
+# part of each == line decides what sets it off (see pkg/story/parse.go).
+#
+#   == id | part | command or tower | when | options
+#   Speaker: what they say          (a second line is the reply)
+#
+# when:  pilot +2:00          a pilot has been in a jet this long
+#        airborne COLT 1 +3:00     (or: airborne players)
+#        after 7 +4:00        this long after line 7 played
+#        appears RED SWEEP    a group enters the mission
+#        dead radars 2        two of that set destroyed, no more, no fewer
+#        lost HAWG 1          one of the group shot down
+#        near push 16         a player within 16 nm of the point
+#        return 40 radars 1-2 a player back within 40 nm of home, that many dead
+#        landed +1:00         a player down and clear of the runway
+#        spare +6:00          radio quiet this long
+# options: late 5:00 (drop it when older; normally 3:00)
+#          unless radars 3    (not once that many are destroyed)
+#          needs 6            (only after line 6 has played)
+title: Iron Hand
+theatre: germany
+mission: IRON_HAND
+players: RAIDER 1
+home: ETAR
+command: Keystone
+tower: Ramstein Tower
+set radars: SAM SA-6 NORTH-1, SAM SA-6 SOUTH-1, SAM SA-3 GOTHA-1
+set fishbeds: RED SWEEP MiG-21-1, RED SWEEP MiG-21-2
+set floggers: RED SWEEP MiG-23-1, RED SWEEP MiG-23-2
+point tanker: 50.60 9.30
+point push: 50.86 9.60
+voice Colt 1-1: eric
+voice Hawg 1-1: brian
+voice Dodge 1-1: adam
+voice Chinook 1-1: hank
+voice Victory Main: george
+voice Boxer 1-1: roger
+voice Gopher 2-1: charlie
+
+== 1 | Getting ready | command | pilot +2:00 | unless radars 3
+Keystone: All stations, Keystone. Eisenach gap remains closed, SA-6 and SA-3 active. Raider flight is tasked.
+
+== 2 | Getting ready | command | pilot +5:00 | unless radars 3
+Victory Main: Keystone, Victory Main. We are holding in the Fulda Gap. We need that gap open this morning.
+Keystone: Victory Main, Keystone, copy. Raider flight is working it.
+
+== 3 | Getting ready | tower | pilot +7:00
+Ramstein Tower: All stations, Ramstein Tower. Airfield is alert yellow. Normal operations continue.
+
+== 4 | Getting ready | command | pilot +9:00 | late 5:00
+Boxer 1-1: Keystone, Boxer one one, flight of four F-16s, on station up north.
+Keystone: Boxer one one, Keystone, copy. Quiet so far, stay sharp.
+
+== 5 | Getting ready | tower | airborne CHINOOK 1 +3:00 | late 5:00
+Chinook 1-1: Ramstein Tower, Chinook one one, wounded aboard, holding north of the field for the hospital pad.
+Ramstein Tower: Chinook one one, Ramstein Tower, copy wounded aboard. Medics are standing by.
+
+== 6 | The others launch | command | airborne COLT 1 +3:00 | late 5:00
+Colt 1-1: Keystone, Colt one one, two F-15s, CAP is set over Ramstein.
+Keystone: Colt one one, Keystone, copy. Nobody touches that field.
+
+== 7 | The others launch | command | airborne DODGE 1 +3:00 | late 5:00 | unless radars 3
+Dodge 1-1: Keystone, Dodge one one, four F-4s airborne with iron for Eisenach.
+Keystone: Dodge one one, Keystone. Hold well west, gap is still closed. You go when Raider opens it.
+
+== 8 | The others launch | command | after 7 +4:00 | unless radars 3
+Dodge 1-1: Keystone, Dodge one one, holding west. Tell Raider we are right behind them.
+Keystone: Dodge one one, Keystone, they know.
+
+== 9 | Raider heads east | command | airborne players +2:00 | late 5:00 | unless radars 3
+Keystone: Raider flight, Keystone. Eisenach is yours. Dodge is waiting on you. Good hunting.
+
+== 10 | Raider heads east | command | near tanker 12 | late 5:00
+Gopher 2-1: Keystone, Gopher two one, pictures complete up north, returning to base.
+Keystone: Gopher two one, Keystone, nice work. Intel is waiting on your film.
+
+== 11 | Raider heads east | command | near push 16 | unless radars 3
+Victory Main: Keystone, Victory Main. We can hear armor moving across the valley. How long on that gap?
+Keystone: Victory Main, Keystone. Raider is on the way in now.
+
+== 12 | The fight | command | appears RED SWEEP | late 1:30
+Keystone: Raider flight, Keystone. MiGs are launching in the east. Darkstar has your picture on two six four decimal zero.
+
+== 13 | The fight | command | appears HAWG 1 +0:20
+Hawg 1-1: Keystone, Hawg one one, on station with V Corps. It is busy down here.
+Keystone: Hawg one one, Keystone, copy. Friendlies are on the west side.
+
+== 14 | The fight | command | appears RED CAS Su-25 +1:30 | late 4:00
+Hawg 1-1: Keystone, Hawg one one, Frogfoots working the front line.
+Keystone: Hawg one one, Keystone, copy Frogfoots. All players, check your targets, friendly A-10s in the area.
+
+== 15 | The fight | command | dead radars 1 | late 5:00
+Keystone: All stations, Keystone. One radar is off the air. Two to go.
+
+== 16 | The fight | command | dead radars 2 | late 5:00
+Keystone: All stations, Keystone. Two radars down. One left.
+Dodge 1-1: Keystone, Dodge one one, engines are warm.
+
+== 17 | The fight | command | dead fishbeds 2 | late 4:00
+Keystone: All stations, Keystone. The Fishbeds are down.
+
+== 18 | The fight | command | dead floggers 2 | late 4:00
+Keystone: All stations, Keystone. The Floggers are down.
+
+== 19 | The fight | command | lost HAWG 1 | late 4:00
+Keystone: All stations, Keystone. We have lost a Hawg at the front line. Rescue is being alerted.
+
+== 20 | The gap opens | command | dead radars 3 | late 10:00
+Keystone: All stations, Keystone. Eisenach gap is open. I say again, the gap is open. Dodge, push.
+Dodge 1-1: Dodge one one is pushing. Raider, we owe you one.
+
+== 21 | The gap opens | command | after 20 +2:00
+Victory Main: Keystone, Victory Main. Pass our thanks to Raider. V Corps is moving.
+Keystone: Victory Main, Keystone, will do. Raider, you heard the man.
+
+== 22 | The gap opens | command | after 20 +8:00
+Dodge 1-1: Keystone, Dodge one one, off target, bombs gone, all four coming home.
+Keystone: Dodge one one, Keystone, copy, all four. Beautiful.
+
+== 23 | Coming home | command | return 40 radars 3
+Keystone: {raider}, Keystone. Three for three. The gap is open because of you. Welcome home.
+
+== 24 | Coming home | command | return 40 radars 1-2
+Keystone: {raider}, Keystone. Good work out there. The gap is not open yet, we will need another go.
+
+== 25 | Coming home | command | return 40 radars 0
+Keystone: {raider}, Keystone. Glad to have you back. Eisenach is still closed. Debrief when you are down.
+
+== 26 | Coming home | tower | landed +1:00
+Ramstein Tower: {raider}, Ramstein Tower, welcome home. Crew chief has the coffee on.
+
+== S1 | Quiet stretches | command | spare +6:00 | needs 4
+Boxer 1-1: Keystone, Boxer one one, still quiet up north.
+Keystone: Boxer one one, Keystone, enjoy it while it lasts.
+
+== S2 | Quiet stretches | command | spare +6:00 | needs 6
+Colt 1-1: Keystone, Colt one one, nothing seen over Ramstein.
+Keystone: Colt one one, Keystone, copy.
+
+== S3 | Quiet stretches | command | spare +6:00 | needs 2
+Victory Main: Keystone, Victory Main, bridges are holding.
+Keystone: Victory Main, Keystone, copy, bridges holding.
+
+== S4 | Quiet stretches | command | spare +6:00 | needs S1
+Boxer 1-1: Keystone, Boxer one one, off station for gas.
+Keystone: Boxer one one, Keystone, copy. Do not be long.

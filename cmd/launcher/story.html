@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/theme.js"></script><link rel="stylesheet" href="/theme.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>vSFG-7 Radio Story</title>
+<style>
+  :root { --bg:var(--hx-0d1117, #0d1117); --panel:var(--hx-161b22, #161b22); --panel-2:var(--hx-1c2330, #1c2330); --border:var(--hx-30363d, #30363d); --text:var(--hx-c9d1d9, #c9d1d9); --muted:var(--hx-8b949e, #8b949e);
+    --green:#3fb950; --amber:#d29922; --red:#f85149; --blue:#58a6ff; --orange:#ff6a2b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; font-size: 14px; }
+  header { display: flex; align-items: center; gap: 0.7rem; padding: 0.7rem 1.2rem; flex-wrap: wrap;
+    border-bottom: 1px solid var(--border); background: var(--panel); }
+  .patch { width: 34px; height: 34px; border-radius: 50%; flex: none;
+    box-shadow: 0 0 0 1px var(--hx-30363d, #30363d), 0 0 8px rgba(88,166,255,0.22); }
+  header .logo { font-weight: 800; color: var(--blue); }
+  header .title { font-weight: 600; margin-right: 0.5rem; }
+  .spacer { flex: 1; }
+  header a { color: var(--muted); text-decoration: none; font-size: 0.82rem; border: 1px solid var(--border);
+    padding: 0.28rem 0.6rem; border-radius: 5px; }
+  header a:hover { color: var(--text); }
+  a { color: var(--blue); }
+  button, input, select, textarea { background: var(--bg); color: var(--text); border: 1px solid var(--border);
+    border-radius: 5px; padding: 0.35rem 0.6rem; font-size: 0.85rem; font-family: inherit; }
+  button { cursor: pointer; white-space: nowrap; }
+  button:hover:not(:disabled) { border-color: var(--blue); }
+  button:disabled { opacity: 0.5; cursor: default; }
+  button.primary { background: var(--hx-1f6feb, #1f6feb); border-color: var(--hx-1f6feb, #1f6feb); color: var(--hx-ffffff, #fff); }
+  main { padding: 1rem 1.2rem 3rem; max-width: 1100px; margin: 0 auto; }
+  section { background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
+    padding: 0.9rem 1rem 1rem; margin-bottom: 1rem; }
+  section h2 { margin: 0 0 0.2rem; font-size: 1rem; }
+  .sub { color: var(--muted); font-size: 0.82rem; margin: 0 0 0.8rem; }
+  .ok { color: var(--green); } .bad { color: var(--red); } .warn { color: var(--amber); } .muted { color: var(--muted); }
+  button.stop { border-color: var(--red); color: var(--red); }
+  .bar { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+  .state { font-weight: 700; } .msg { min-height: 1.2em; margin-top: 0.6rem; font-size: 0.85rem; }
+  .facts { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; margin-top: 0.7rem; font-size: 0.85rem; }
+  h3 { margin: 1.1rem 0 0.3rem; font-size: 0.9rem; }
+  .ln { display: grid; grid-template-columns: 2.4rem 1fr 11rem 5.5rem; gap: 0.7rem; padding: 0.5rem 0; border-top: 1px solid var(--border); align-items: start; }
+  .ln .id { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .ln p { margin: 0 0 0.15rem; } .ln .when { color: var(--muted); font-size: 0.78rem; }
+  .ln.played p, .ln.skipped p { color: var(--muted); }
+  @media (max-width: 720px) { .ln { grid-template-columns: 2.4rem 1fr; } .ln .st, .ln .go { grid-column: 2; } }
+</style>
+</head>
+<body>
+<header>
+  <img class="patch" src="/logo.png" alt="">
+  <span class="logo">vSFG-7</span><span class="title">Radio Story</span>
+  <label for="rig" class="muted">Server</label><select id="rig"></select>
+  <span class="spacer"></span>
+  <a href="/">Dashboard</a><a href="/logs">Logs</a><a href="/briefing">Briefing</a><a href="/reports">Reports</a><a href="/settings">Settings</a><a href="/help/">Help</a>
+</header>
+<main>
+  <section>
+    <h2>Mission radio traffic</h2>
+    <p class="sub">Start this before or during the mission. Lines play as things happen, and wait for real pilots to finish talking.</p>
+    <div class="bar">
+      <select id="story" aria-label="Story"></select>
+      <button class="primary" id="start">Start</button>
+      <button class="stop" id="stop">Stop</button>
+      <span class="state" id="state"></span>
+    </div>
+    <div class="facts" id="facts"></div>
+    <div class="msg" id="msg" role="status"></div>
+  </section>
+  <section id="linesBox"><h2>Lines</h2><div id="lines"></div></section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let RIG = '', view = null, admin = true, drawn = '';
+const api = p => (RIG ? '/rig/' + encodeURIComponent(RIG) : '') + p;
+
+function when(w) {   // the story file's own words, made readable
+  return w.replace(/^pilot \+/, 'Pilot in a jet for ').replace(/^airborne players/, 'Raider airborne').replace(/^airborne (.+?)( \+|$)/, '$1 airborne$2')
+    .replace(/^after (\S+) \+(.*)/, '$2 after line $1').replace(/^appears (.+?)( \+|$)/, '$1 appears$2')
+    .replace(/^dead (\S+) (\d+)/, '$1 destroyed: $2').replace(/^lost /, 'Shot down: ').replace(/^near (\S+) (\d+)/, 'Within $2 nm of the $1 point')
+    .replace(/^return (\d+) (\S+) (\S+)/, 'Back within $1 nm, $2 destroyed: $3').replace(/^landed/, 'Landed and clear')
+    .replace(/^spare \+(.*)/, 'Quiet for $1');
+}
+const clock = s => { s = Math.floor(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+
+async function rigs() {
+  let f = [];
+  try { f = await (await fetch('/api/fleet', {cache: 'no-store'})).json(); } catch (e) {}
+  f = f.filter(r => r.launcherUp);
+  const old = $('rig').options.length ? RIG : null;
+  $('rig').innerHTML = f.map(r => `<option value="${r.self ? '' : esc(r.name)}">${esc(r.label || r.name)}</option>`).join('') || '<option value="">This server</option>';
+  const has = v => [...$('rig').options].some(o => o.value === v);
+  const saved = old !== null ? old : localStorage.getItem('storyRig');
+  RIG = saved !== null && has(saved) ? saved : (has('') ? '' : $('rig').value);
+  $('rig').value = RIG;
+}
+
+async function refresh() {
+  const rig = RIG;
+  try {
+    const r = await fetch(api('/api/story'), {cache: 'no-store'});
+    if (!r.ok) throw new Error(r.status === 404 ? 'This server needs an update before it can play radio stories.' : 'This server did not answer (' + r.status + ').');
+    const v = await r.json();
+    if (rig !== RIG) return;
+    view = v; draw();
+  } catch (e) {
+    if (rig !== RIG) return;
+    view = null; $('lines').innerHTML = ''; $('facts').innerHTML = ''; drawn = '';
+    $('state').textContent = ''; $('start').disabled = $('stop').disabled = true;
+    $('msg').className = 'msg bad'; $('msg').textContent = e.message;
+  }
+}
+
+function draw() {
+  const c = view.control, cmd = view.stations.command, twr = view.stations.tower;
+  const ids = view.stories.map(s => s.id + s.title).join();
+  if ($('story').dataset.ids !== ids) {
+    $('story').dataset.ids = ids;
+    $('story').innerHTML = view.stories.map(s => `<option value="${esc(s.id)}">${esc(s.title)}</option>`).join('') || '<option value="">No stories</option>';
+    const best = view.stories.find(s => s.id === c.story) || view.stories.find(s => view.fits[s.id]);
+    if (best) $('story').value = best.id;
+  }
+  const s = view.stories.find(x => x.id === $('story').value);
+  const on = c.run && s && c.story === s.id;
+  $('state').textContent = on ? 'Running' : 'Stopped'; $('state').className = 'state ' + (on ? 'ok' : 'muted');
+  $('start').textContent = on ? 'Start over' : 'Start';
+  $('start').disabled = !admin || !s || !view.fits[s.id]; $('stop').disabled = !admin || !c.run;
+  const st = (name, x) => `<span>${esc(name)}: <b class="${x.up ? 'ok' : 'bad'}">${x.up ? 'ready' : 'not running'}</b></span>`;
+  $('facts').innerHTML = (s ? st(s.command, cmd) + st(s.tower, twr) : '')
+    + `<span>Mission: <b>${esc(view.mission || 'unknown')}</b></span>` + (cmd.up ? `<span>Mission time: <b>${clock(cmd.now)}</b></span>` : '');
+  if (view.errors) say('A story file has a mistake: ' + view.errors.join('; '), 'bad');
+  else if (s && !view.fits[s.id]) say('This story is for a different mission from the one loaded.', 'warn');
+  else if (s && !(cmd.up && twr.up)) say('Start the ' + s.theatre[0].toUpperCase() + s.theatre.slice(1) + ' roles on the Dashboard first.', 'warn');
+  else if (on && !cmd.pilot) say('Waiting for a pilot to get in a jet.', 'warn');
+  else say('', '');
+  if (!s) { $('lines').innerHTML = ''; drawn = ''; return; }
+  let part = '', h = '';
+  for (const l of s.lines) {
+    if (l.part !== part) { part = l.part; h += `<h3>${esc(part)}</h3>`; }
+    const x = (on && ((view.stations[l.station].lines || {})[l.id])) || {};
+    const label = {played: '<span class="ok">Played</span> at ' + clock(x.at || 0), skipped: 'Skipped: ' + esc(x.why || ''), due: '<span class="warn">Next, waiting for quiet</span>'}[x.state] || (on ? '<span class="muted">Waiting</span>' : '');
+    h += `<div class="ln ${x.state || ''}"><span class="id">${esc(l.id)}</span><div>${l.says.map(y => `<p><b>${esc(y.speaker)}:</b> ${esc(y.text)}</p>`).join('')}<span class="when">${esc(when(l.when))} · ${l.station === 'tower' ? 'Tower' : 'Command'}</span></div><span class="st">${label}</span><span class="go">${on && admin ? `<button data-line="${esc(l.id)}">Play now</button>` : ''}</span></div>`;
+  }
+  if (h !== drawn) { $('lines').innerHTML = h; drawn = h; }
+}
+let sticky = 0;
+function say(t, cls, hold) {
+  if (!hold && Date.now() < sticky) return;
+  if (hold) sticky = Date.now() + 5000;
+  $('msg').className = 'msg ' + cls; $('msg').textContent = t;
+}
+async function post(path, done) {
+  try {
+    const r = await fetch(api(path), {method: 'POST'});
+    say(r.ok ? done : await r.text(), r.ok ? 'ok' : 'bad', true);
+  } catch (e) { say('This server did not answer.', 'bad', true); }
+  refresh();
+}
+$('start').onclick = () => post('/api/story/start?story=' + encodeURIComponent($('story').value), 'Started.');
+$('stop').onclick = () => post('/api/story/stop', 'Stopped. Anything already on the air will finish.');
+$('lines').onclick = e => { const b = e.target.closest('button[data-line]'); if (b) post('/api/story/play?line=' + encodeURIComponent(b.dataset.line), 'Line ' + b.dataset.line + ' plays as soon as the radio is quiet.'); };
+$('story').onchange = () => view && draw();
+$('rig').onchange = e => { RIG = e.target.value; localStorage.setItem('storyRig', RIG); $('story').dataset.ids = ''; refresh(); };
+(async () => {
+  try { admin = (await (await fetch('/api/me')).json()).admin !== false; } catch (e) {}
+  await rigs(); refresh(); setInterval(refresh, 2000);
+})();
+</script>
+<script src="/branding.js"></script>
+</body>
+</html>

@@ -3,6 +3,7 @@
 package airfield
 
 import (
+	"strings"
 	"hash/fnv"
 	"strconv"
 	"time"
@@ -206,4 +207,10 @@ func headingDiff(a, b float64) float64 {
 		d = 360 - d
 	}
 	return d
+}
+
+// HandsOffToCommand: departures go to Command, by whatever name it has there
+// (Keystone in Germany).
+func (a *Airfield) HandsOffToCommand() bool {
+	return strings.EqualFold(a.HandoffCallsign, "command") || strings.EqualFold(a.HandoffCallsign, "keystone")
 }

@@ -34,7 +34,7 @@ if defined SKYEYE_MIZ set MIZ_FLAG=--miz-path "%SKYEYE_MIZ%"
 echo [vSFG-7] Starting Cold War Germany ATC system (8 recovery bases)...
 
 :: Ramstein Tower — ETAR, VHF 133.20, dashboard 6021
-start "Ramstein Tower" cmd /c "%~dp0atc.exe --airfield ETAR --srs-addr %SRS% --eam-password %EAM% --tacview-addr %TACVIEW% --tts-voice nova --dashboard-port 6021 --runway-rotation=false --tower-chatter=true %MIZ_FLAG% --log-level %LOG%"
+start "Ramstein Tower" cmd /c "%~dp0atc.exe --airfield ETAR --srs-addr %SRS% --eam-password %EAM% --tacview-addr %TACVIEW% --tts-voice nova --dashboard-port 6021 --runway-rotation=false --tower-chatter=true --radio-story=true %MIZ_FLAG% --log-level %LOG%"
 %SystemRoot%\System32\timeout.exe /t 5 /nobreak >nul
 
 :: Spangdahlem Tower — ETAD, VHF 122.20, dashboard 6022

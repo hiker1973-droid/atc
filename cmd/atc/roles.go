@@ -181,7 +181,7 @@ func commandHandoffFollows() {
 		return
 	}
 	for _, af := range airfield.FieldsForMap(roleTheatre) {
-		if strings.EqualFold(af.HandoffCallsign, "command") && freqOverrides.Fields[af.ICAO].Handoff == 0 {
+		if af.HandsOffToCommand() && freqOverrides.Fields[af.ICAO].Handoff == 0 {
 			af.HandoffFreqMHz = o.Freq
 		}
 	}

@@ -34,7 +34,7 @@ import (
 	"github.com/vsfg7/atc/pkg/miz"
 )
 
-//go:embed ui.html fleet.html logs.html pilots.html settings.html setup.html reports.html stats.html bugreport.html briefing.html logo.png readback.png help
+//go:embed ui.html fleet.html logs.html pilots.html settings.html setup.html reports.html stats.html story.html bugreport.html briefing.html logo.png readback.png help
 var uiFS embed.FS
 
 var (
@@ -134,6 +134,11 @@ func main() {
 	mux.HandleFunc("/settings", serveSettingsUI)
 	mux.HandleFunc("/setup", serveSetupUI)
 	mux.HandleFunc("/reports", serveReportsUI)
+	mux.HandleFunc("/story", serveStoryUI) // mission radio traffic (story.go)
+	mux.HandleFunc("/api/story", handleStory)
+	mux.HandleFunc("/api/story/start", requireControl(handleStoryStart))
+	mux.HandleFunc("/api/story/stop", requireControl(handleStoryStop))
+	mux.HandleFunc("/api/story/play", requireControl(handleStoryPlay))
 	mux.HandleFunc("/stats", serveStatsUI) // greenie board and flight stats over time (stats.go)
 	mux.HandleFunc("/briefing", serveBriefingUI) // mission briefing builder (briefing.go)
 	mux.HandleFunc("/api/briefing", handleBriefing)

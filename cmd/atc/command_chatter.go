@@ -6,6 +6,7 @@ import (
 	"math/rand"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -148,18 +149,35 @@ func isChatterCall(srsName string) bool {
 type chatterNet struct {
 	mu      sync.Mutex
 	heard   time.Time       // last audio that was not a made-up flight's
+	pilot   time.Time       // last audio that was not ours at all
 	players map[string]bool // SRS clients in an aircraft
 }
 
 var commandNet = &chatterNet{players: map[string]bool{}}
 
 func (n *chatterNet) noteAudio(srsName string) {
-	if isChatterCall(srsName) {
+	if isChatterCall(srsName) || towerChatter.ownPilot(srsName) {
 		return
 	}
+	ours := srsName == flagCommandName || (srsName == "" && ownTXOnAir(commandFreqMHz()))
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	n.heard = time.Now()
+	if !ours {
+		n.pilot = n.heard
+	}
+}
+
+// pilotSince: someone other than us has keyed since then.
+func (n *chatterNet) pilotSince(at time.Time) bool {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.pilot.After(at)
+}
+
+func commandFreqMHz() float64 {
+	f, _ := strconv.ParseFloat(flagCommandFreq, 64)
+	return f
 }
 
 func (n *chatterNet) lastHeard() time.Time {
