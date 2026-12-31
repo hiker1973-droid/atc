@@ -81,6 +81,7 @@ func (c *ATCController) NewMission() {
 		ct.Gone = true
 	}
 	c.aiFlights = nil
+	c.aiAudienceSince, c.aiStartupAt = time.Time{}, time.Time{}
 }
 
 // noteGroundMovement keeps the last-moved time. Caller holds allPositionsMu.
@@ -332,7 +333,7 @@ func describeLine(line []lineTraffic) string {
 
 // spokenTypes: DCS type-name prefix -> what the tower says. Others are "aircraft".
 var spokenTypes = [][2]string{
-	{"A-10", "A-10"}, {"FA-18", "F-18"}, {"F/A-18", "F-18"}, {"F-16", "F-16"}, {"F-15", "F-15"},
+	{"A-10", "A-10"}, {"A-6", "A-6"}, {"FA-18", "F-18"}, {"F/A-18", "F-18"}, {"F-16", "F-16"}, {"F-15", "F-15"},
 	{"F-14", "F-14"}, {"F-4", "F-4"}, {"F-5", "F-5"}, {"AV8B", "Harrier"}, {"C-130", "C-130"},
 	{"C-17", "C-17"}, {"KC-135", "KC-135"}, {"KC135", "KC-135"}, {"E-3", "E-3"}, {"E-2", "E-2"},
 	{"S-3", "S-3"}, {"B-52", "B-52"}, {"B-1", "B-1"}, {"M-2000", "Mirage"}, {"Mirage", "Mirage"},

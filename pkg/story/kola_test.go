@@ -2,7 +2,7 @@ package story
 
 import "testing"
 
-// The Kola Iron Hand flown right through: four targets, home to Bodo.
+// The Kola Iron Hand flown right through: two targets, home to Bodo.
 func TestKolaIronHand(t *testing.T) {
 	s, err := Load("../../stories/kola05_01_iron_hand.txt")
 	if err != nil {
@@ -20,9 +20,10 @@ func TestKolaIronHand(t *testing.T) {
 			}
 			w.want(command)
 		}
-		for i, u := range []string{"SAM SA-11 NORTH-1", "SAM SA-11 SOUTH-1", "SAM SA-15 KARESUANDO-1", "SAM SA-15 KARESUANDO-2"} {
+		for i, u := range []string{"SAM SA-11 NORTH-1", "SAM SA-15 KARESUANDO-1"} {
 			w.add(u, u[:len(u)-2], sam, 68.4+float64(i)/20, 22, 1500)
 		}
+		w.add("HAWG 5-1", "HAWG 5", jet, 68.6, 21.3, 5000)
 		w.add("Raider 302| Jedi", "RAIDER 1", jet, 67.2692, 14.3653, 42)
 		w.ids["R"] = w.ids["Raider 302| Jedi"]
 		w.run(150)
@@ -42,21 +43,19 @@ func TestKolaIronHand(t *testing.T) {
 		say("12 13", "")
 		w.kill("SAM SA-15 KARESUANDO-1")
 		w.run(10)
+		say("14", "")
 		w.kill("SAM SA-11 NORTH-1")
-		w.run(10)
-		w.kill("SAM SA-11 SOUTH-1")
-		w.run(10)
-		say("15 16 17", "")
-		w.kill("SAM SA-15 KARESUANDO-2")
 		w.run(130)
-		say("21 22", "")
+		say("17 18", "")
+		w.run(130)
+		say("19", "")
 		w.at("R", 67.5, 15.2, 9000)
 		w.run(3)
-		say("24", "")
+		say("21", "")
 		w.at("R", 67.2692, 14.3653, 42)
 		w.run(5)
 		w.at("R", 67.275, 14.3653, 42)
 		w.run(70)
-		say("", "27")
+		say("", "24")
 	}
 }

@@ -2,33 +2,35 @@
 # "when" part of each == line decides what sets it off. The options are
 # explained at the top of germany_01_iron_hand.txt.
 #
-# Home is Bodo. Four targets: two SA-11 radars and the two SA-15 vehicles.
+# Home is Bodo. For v1.3 and later: two targets (one SA-11 radar, one SA-15) and
+# Fulcrums only. Older ones have four and no HAWG 5, so it stays silent there.
 title: Iron Hand 2005
 theatre: kola
 mission: KOLA05_01_IRON_HAND
 # must be in the mission, or the story stays silent
-proof: SAM SA-15 KARESUANDO-1
+proof: HAWG 5-1
 players: RAIDER 1
 home: ENBO
 command: Keystone
 tower: Bodo Tower
-set radars: SAM SA-11 NORTH-1, SAM SA-11 SOUTH-1, SAM SA-15 KARESUANDO-1, SAM SA-15 KARESUANDO-2
+set radars: SAM SA-11 NORTH-1, SAM SA-15 KARESUANDO-1
 set fulcrums: RED SWEEP MiG-29-1, RED SWEEP MiG-29-2
-set flankers: RED SWEEP Su-27-1, RED SWEEP Su-27-2
+set frogfoots: RED CAS Su-25-1, RED CAS Su-25-2, RED CAS Su-25-3, RED CAS Su-25-4
 point tanker: 68.73 19.24
 point push: 68.47 20.58
 voice Colt 1-1: eric
 voice Venom 1-1: roger
 voice Dodge 1-1: adam
 voice Hawg 1-1: brian
+voice Hawg 5-1: charlie
 voice Rough Rider 1: hank
 voice Brigade North: daniel
 voice Gopher 2-1: charlie
 
-== 1 | Getting ready | command | pilot +2:00 | unless radars 4
+== 1 | Getting ready | command | pilot +2:00 | unless radars 2
 Keystone: All stations, Keystone. Karesuando gap remains closed, SA-11 and SA-15 active. Raider flight is tasked.
 
-== 2 | Getting ready | command | pilot +5:00 | unless radars 4
+== 2 | Getting ready | command | pilot +5:00 | unless radars 2
 Brigade North: Keystone, Brigade North. We are dug in on the fells west of Karesuando. They want Narvik, and we are what is in the way.
 Keystone: Brigade North, Keystone, copy. Hold what you have. Raider flight is coming to you.
 
@@ -47,77 +49,68 @@ Bodo Tower: Rough Rider one, Bodo Tower, copy wounded aboard. Medics are standin
 Colt 1-1: Keystone, Colt one one, two F-15s airborne, outbound for our CAP off the Lofotens.
 Keystone: Colt one one, Keystone, copy. Nobody gets to Bodo from the north.
 
-== 7 | The others launch | command | airborne DODGE 1 +3:00 | late 5:00 | unless radars 4
+== 7 | The others launch | command | airborne DODGE 1 +3:00 | late 5:00 | unless radars 2
 Dodge 1-1: Keystone, Dodge one one, four A-6s airborne with iron for Karesuando.
 Keystone: Dodge one one, Keystone. Hold well west, gap is still closed. You go when Raider opens it.
 
-== 8 | The others launch | command | after 7 +4:00 | unless radars 4
+== 8 | The others launch | command | after 7 +4:00 | unless radars 2
 Dodge 1-1: Keystone, Dodge one one, holding west. Tell Raider we are right behind them.
 Keystone: Dodge one one, Keystone, they know.
 
-== 9 | Raider heads east | command | airborne players +2:00 | late 5:00 | unless radars 4
+== 9 | Raider heads east | command | airborne players +2:00 | late 5:00 | unless radars 2
 Keystone: Raider flight, Keystone. Karesuando is yours. It is a long way out, so use the tanker. Good hunting.
 
 == 10 | Raider heads east | command | near tanker 15 | late 5:00
 Gopher 2-1: Keystone, Gopher two one, pictures complete along the border, returning to base.
 Keystone: Gopher two one, Keystone, nice work. Intel is waiting on your pictures.
 
-== 11 | Raider heads east | command | near push 16 | unless radars 4
+== 11 | Raider heads east | command | near push 16 | unless radars 2
 Brigade North: Keystone, Brigade North. We can hear armor moving across the valley. How long on that gap?
 Keystone: Brigade North, Keystone. Raider is on the way in now.
 
 == 12 | The fight | command | appears RED SWEEP | late 1:30
-Keystone: Raider flight, Keystone. Fulcrums and Flankers are up in the east. Darkstar has your picture on two six four decimal zero.
+Keystone: Raider flight, Keystone. Fulcrums are up in the east. Darkstar has your picture on two six four decimal zero.
 
 == 13 | The fight | command | appears HAWG 1 +0:20
 Hawg 1-1: Keystone, Hawg one one, on station with Brigade North. It is busy down here.
 Keystone: Hawg one one, Keystone, copy. Friendlies are on the west side.
 
-== 14 | The fight | command | appears RED CAS Su-25 +1:30 | late 4:00
-Hawg 1-1: Keystone, Hawg one one, Frogfoots working the front line.
-Keystone: Hawg one one, Keystone, copy Frogfoots. All players, check your targets, friendly A-10s in the area.
-
-== 15 | The fight | command | dead radars 1 | late 5:00
-Keystone: All stations, Keystone. One target down. Three to go.
-
-== 16 | The fight | command | dead radars 2 | late 5:00
-Keystone: All stations, Keystone. Two targets down. Two to go.
-
-== 17 | The fight | command | dead radars 3 | late 5:00
-Keystone: All stations, Keystone. Three targets down. One left.
+== 14 | The fight | command | dead radars 1 | late 5:00
+Keystone: All stations, Keystone. One target down. One to go.
 Dodge 1-1: Keystone, Dodge one one, ready to push.
 
-== 18 | The fight | command | dead fulcrums 2 | late 4:00
+== 15 | The fight | command | dead fulcrums 2 | late 4:00
 Keystone: All stations, Keystone. The Fulcrums are down.
 
-== 19 | The fight | command | dead flankers 2 | late 4:00
-Keystone: All stations, Keystone. The Flankers are down.
-
-== 20 | The fight | command | lost HAWG 1 | late 4:00
+== 16 | The fight | command | lost HAWG 1 | late 4:00
 Keystone: All stations, Keystone. We have lost a Hawg at the front line. Rescue is being alerted.
 
-== 21 | The gap opens | command | dead radars 4 | late 10:00
+== 17 | The gap opens | command | dead radars 2 | late 10:00
 Keystone: All stations, Keystone. Karesuando gap is open. I say again, the gap is open. Dodge, push.
 Dodge 1-1: Dodge one one is pushing. Raider, we owe you one.
 
-== 22 | The gap opens | command | after 21 +2:00
+== 18 | The gap opens | command | after 17 +2:00
 Brigade North: Keystone, Brigade North. Pass our thanks to Raider. We are moving east.
 Keystone: Brigade North, Keystone, will do. Raider, you heard the man.
 
-== 23 | The gap opens | command | after 21 +8:00
+== 19 | The gap opens | command | after 17 +4:00 | unless frogfoots 1
+Hawg 5-1: Keystone, Hawg five one, copy Frogfoots coming west. We are staying low.
+Keystone: Hawg five one, Keystone. All players, check your targets, friendly A-10s in the area.
+
+== 20 | The gap opens | command | after 17 +8:00
 Dodge 1-1: Keystone, Dodge one one, off target, bombs gone, everyone coming home.
 Keystone: Dodge one one, Keystone, copy, everyone. Beautiful.
 
-== 24 | Coming home | command | return 40 radars 4
-Keystone: {raider}, Keystone. Four for four. The gap is open because of you. Welcome home.
+== 21 | Coming home | command | return 40 radars 2
+Keystone: {raider}, Keystone. Two for two. The gap is open because of you. Welcome home.
 
-== 25 | Coming home | command | return 40 radars 1-3
+== 22 | Coming home | command | return 40 radars 1
 Keystone: {raider}, Keystone. Good work out there. The gap is not open yet, we will need another go.
 
-== 26 | Coming home | command | return 40 radars 0
+== 23 | Coming home | command | return 40 radars 0
 Keystone: {raider}, Keystone. Glad to have you back. Karesuando is still closed. Debrief when you are down.
 
-== 27 | Coming home | tower | landed +1:00
+== 24 | Coming home | tower | landed +1:00
 Bodo Tower: {raider}, Bodo Tower, welcome home. Crew chief has the coffee on.
 
 == S1 | Quiet stretches | command | spare +6:00 | needs 4
@@ -129,8 +122,8 @@ Colt 1-1: Keystone, Colt one one, on station off the Lofotens, nothing seen.
 Keystone: Colt one one, Keystone, copy.
 
 == S3 | Quiet stretches | command | spare +6:00 | needs 2
-Brigade North: Keystone, Brigade North, still holding the high ground.
-Keystone: Brigade North, Keystone, copy, holding.
+Hawg 5-1: Keystone, Hawg five one, front line is holding.
+Keystone: Hawg five one, Keystone, copy, holding.
 
 == S4 | Quiet stretches | command | spare +6:00 | needs S1
 Venom 1-1: Keystone, Venom one one, off station for gas.

@@ -1,11 +1,14 @@
 package controller
 
 import (
+	"math"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/paulmach/orb"
+
+	"github.com/vsfg7/atc/pkg/composer"
 )
 
 // AI flights on the tower frequency (operator 2026-12-30, Germany: "like the
@@ -13,17 +16,22 @@ import (
 // request taxi ... just some theater while we are there waiting to take off").
 //
 // This side only watches: it turns what an AI flight really does on the field
-// into at most three calls - request taxi, holding short, airborne - and only
-// while a player is around to hear them. cmd/atc/tower_chatter.go voices them.
+// into the calls a player makes - startup, taxi, holding short, airborne and
+// clear of the active - and the tower's own handoff at the departure distance
+// (operator 2026-12-31: "have them do the same cadence that I do as well as
+// have ATC hand them a departure angels"), only while a player is around to
+// hear them. cmd/atc/tower_chatter.go voices them.
 // Nothing here touches the tower's queues, so theatre never moves a real jet.
 
 // AICallKind is what the AI flight is calling about.
 type AICallKind string
 
 const (
+	AIStartup  AICallKind = "startup"
 	AITaxi     AICallKind = "taxi"
 	AIReady    AICallKind = "ready"
 	AIAirborne AICallKind = "airborne"
+	AIHandoff  AICallKind = "handoff" // the tower's call; the flight says nothing
 )
 
 // AICall is one call an AI flight would make now.
@@ -34,7 +42,10 @@ type AICall struct {
 	Size     int    // jets in the flight
 	Type     string // "A-10", or "" when unknown
 	Follow   bool   // AIReady: other traffic is on the runway or ahead
+	Clear    bool   // AIAirborne: nobody of the flight is left on the runway
 	Runway   string
+	Angels   int // AIAirborne: assigned; AIHandoff: what it is passing
+	DistNm   int // the field's departure distance
 	At       time.Time
 }
 
@@ -46,12 +57,18 @@ const (
 	aiMovingFor    = 20 * time.Second
 	aiAirborneMax  = 3000.0 // ft above the field; higher is not just airborne
 	aiPlayerMemory = 30 * time.Minute
+	aiClearByNm    = 4.0 // the airborne call waits for wingmen on the roll until here
+	// Tacview does not show engines starting: parked flights ask one at a time,
+	// smallest first, once a player has been there a moment.
+	aiStartupAfter = 30 * time.Second
+	aiStartupGap   = 25 * time.Second
 )
 
 type aiFlight struct {
 	said     map[AICallKind]bool
 	onGround bool // seen on the field, so a later climb is a takeoff
 	flown    bool // has been airborne: taxiing now is taxiing in
+	departed bool // took off from here, seen doing it
 	size     int
 }
 
@@ -95,6 +112,15 @@ func (c *ATCController) PollAICalls(now time.Time) []AICall {
 	if c.aiFlights == nil {
 		c.aiFlights = map[string]*aiFlight{}
 	}
+	if !audience {
+		c.aiAudienceSince = time.Time{}
+	} else if c.aiAudienceSince.IsZero() {
+		c.aiAudienceSince = now
+	}
+	departNm := s.Airfield.DepartureDistNm
+	if departNm <= 0 {
+		departNm = defaultDepartureDistNm
+	}
 	for name := range c.aiFlights {
 		if flights[name] == nil {
 			delete(c.aiFlights, name) // despawned: the next one is a new sortie
@@ -102,6 +128,7 @@ func (c *ATCController) PollAICalls(now time.Time) []AICall {
 	}
 
 	var calls []AICall
+	var parked []AICall // could ask for startup now
 	for name, jets := range flights {
 		sort.Slice(jets, func(i, j int) bool { return jets[i].Callsign < jets[j].Callsign })
 		lead := jets[0]
@@ -116,7 +143,10 @@ func (c *ATCController) PollAICalls(now time.Time) []AICall {
 		pt := orb.Point{lead.Lon, lead.Lat}
 		agl := lead.AltFt - elev
 		dist := haversineNm(pt, s.Airfield.Center)
-		say := func(kind AICallKind, follow bool) {
+		spoken, _ := spokenLineCallsign(lead.Callsign)
+		call := AICall{Callsign: lead.Callsign, Spoken: spoken, Size: f.size, Type: spokenType(lead.UnitName),
+			Runway: s.ActiveRunway, DistNm: departNm, At: now}
+		say := func(kind AICallKind) {
 			if f.said[kind] {
 				return
 			}
@@ -124,25 +154,48 @@ func (c *ATCController) PollAICalls(now time.Time) []AICall {
 			if !audience {
 				return // it happened, nobody was there to hear it
 			}
-			spoken, _ := spokenLineCallsign(lead.Callsign)
-			calls = append(calls, AICall{Kind: kind, Callsign: lead.Callsign, Spoken: spoken, Size: f.size,
-				Type: spokenType(lead.UnitName), Follow: follow, Runway: s.ActiveRunway, At: now})
+			call.Kind = kind
+			if kind == AIAirborne { // successive departures get different angels
+				call.Angels = 3 + c.aiAngels%4
+				c.aiAngels++
+			}
+			calls = append(calls, call)
 		}
 
 		if agl > onGroundAGLFt {
 			if f.onGround && !f.flown && dist <= aiAudienceNm && agl < aiAirborneMax {
-				say(AIAirborne, false)
+				f.departed = true
 			}
 			f.flown = true
+			if !f.departed {
+				continue
+			}
+			if !f.said[AIAirborne] {
+				call.Clear = !flightOnRunway(jets, dep, far, elev)
+				if call.Clear || dist >= aiClearByNm {
+					say(AIAirborne)
+				}
+			} else if dist >= float64(departNm) && agl >= departMinAGLFt {
+				call.Angels = max(1, int(math.Round(lead.AltFt/1000)))
+				say(AIHandoff)
+			}
 			continue
 		}
 		if dist > aiFieldNm {
 			continue
 		}
 		f.onGround = true
-		if f.flown || lead.MovedAt.IsZero() {
+		if f.flown {
 			continue
 		}
+		if lead.MovedAt.IsZero() {
+			if !f.said[AIStartup] && now.Sub(lead.FirstSeenAt) >= aiStartupAfter {
+				call.Kind = AIStartup
+				parked = append(parked, call)
+			}
+			continue
+		}
+		f.said[AIStartup] = true // rolling: too late to ask
 		along, off, _ := runwayFrame(dep, far, pt)
 		onRunway := off <= runwayHalfWidthNm && along >= -runwayEndNm
 		switch {
@@ -150,14 +203,57 @@ func (c *ATCController) PollAICalls(now time.Time) []AICall {
 		case haversineNm(pt, dep) <= aiHoldNm:
 			f.said[AITaxi] = true // too late to ask
 			if !blocked {
-				say(AIReady, c.trafficAheadOfAI(name, lead, dep, far, elev, now))
+				call.Follow = c.trafficAheadOfAI(name, lead, dep, far, elev, now)
+				say(AIReady)
 			}
 		case now.Sub(lead.MovedAt) <= aiMovingFor:
-			say(AITaxi, false)
+			say(AITaxi)
 		}
+	}
+	if len(parked) > 0 && audience && now.Sub(c.aiAudienceSince) >= aiStartupAfter && now.Sub(c.aiStartupAt) >= aiStartupGap {
+		sort.Slice(parked, func(i, j int) bool {
+			if parked[i].Size != parked[j].Size {
+				return parked[i].Size < parked[j].Size
+			}
+			return parked[i].Callsign < parked[j].Callsign
+		})
+		_, flight := spokenLineCallsign(parked[0].Callsign)
+		c.aiFlights[flight].said[AIStartup] = true
+		c.aiStartupAt = now
+		calls = append(calls, parked[0])
 	}
 	sort.Slice(calls, func(i, j int) bool { return calls[i].Callsign < calls[j].Callsign })
 	return calls
+}
+
+// flightOnRunway: a jet of the flight is still on the runway.
+func flightOnRunway(jets []*TacviewContact, dep, far orb.Point, elev float64) bool {
+	for _, ct := range jets {
+		along, off, length := runwayFrame(dep, far, orb.Point{ct.Lon, ct.Lat})
+		if ct.AltFt-elev <= onGroundAGLFt && off <= runwayHalfWidthNm && along >= -runwayEndNm && along <= length+runwayEndNm {
+			return true
+		}
+	}
+	return false
+}
+
+// AIStillParked is checked just before a startup call goes out.
+func (c *ATCController) AIStillParked(callsign string) bool {
+	c.allPositionsMu.RLock()
+	defer c.allPositionsMu.RUnlock()
+	ct := c.allPositions[callsign]
+	return ct != nil && !ct.Gone && ct.MovedAt.IsZero()
+}
+
+// AIWeather is the wind and altimeter as the tower says them, and the field's
+// handoff, for the tower's answers to AI flights.
+func (c *ATCController) AIWeather() (wind, altimeter, handoff string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	s := c.airfieldState
+	// No channel: presets differ by jet and this is not said to a player.
+	return composer.SpokenWind(s.WindFromMag, s.WindKts), composer.SpokenAltimeter(s.AltimeterInHg),
+		composer.SpokenHandoff(s.Airfield.HandoffCallsign, s.Airfield.HandoffFreqMHz)
 }
 
 // AIReadyStillOK is checked just before a holding-short call goes out: the jet

@@ -41,6 +41,10 @@ type ownTX struct {
 	words map[string]bool
 	n     int // words in the line, repeats counted
 	at    time.Time
+	// name is set on calls by and answers to our AI pilots: real pilots say the
+	// same things ("airborne, clear active 27"), so only a line with the AI
+	// flight's own name in it is an echo.
+	name string
 }
 
 var (
@@ -138,7 +142,15 @@ func echoMessage(s string) []string {
 }
 
 // noteOwnTX records a line about to be transmitted on freq.
-func noteOwnTX(freq float64, text string) {
+func noteOwnTX(freq float64, text string) { noteTX(freq, text, "") }
+
+// noteOwnPilotTX records a line by or to an AI pilot; callsign is "DODGE 1-1".
+func noteOwnPilotTX(freq float64, text, callsign string) {
+	name, _, _ := strings.Cut(strings.ToLower(callsign), " ")
+	noteTX(freq, text, name)
+}
+
+func noteTX(freq float64, text, name string) {
 	all := echoMessage(text)
 	set := make(map[string]bool)
 	for _, w := range all {
@@ -153,7 +165,7 @@ func noteOwnTX(freq float64, text string) {
 			keep = append(keep, t)
 		}
 	}
-	ownTXLog = append(keep, ownTX{freq: freq, words: set, n: len(all), at: now})
+	ownTXLog = append(keep, ownTX{freq: freq, words: set, n: len(all), at: now, name: name})
 }
 
 // isOwnEcho reports whether heard on freq repeats a line we sent there within
@@ -164,9 +176,13 @@ func isOwnEcho(freq float64, heard string) bool {
 		return false
 	}
 	now := time.Now()
+	heard = strings.ToLower(heard)
 	ownTXMu.Lock()
 	defer ownTXMu.Unlock()
 	for _, t := range ownTXLog {
+		if !strings.Contains(heard, t.name) {
+			continue
+		}
 		if t.freq != freq || now.Sub(t.at) >= ownEchoWindow ||
 			float64(len(words)) < ownEchoMinLength*float64(t.n) {
 			continue

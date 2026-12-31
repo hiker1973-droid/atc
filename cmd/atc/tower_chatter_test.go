@@ -18,19 +18,77 @@ func freshChatter(t *testing.T) {
 	t.Cleanup(func() { towerChatter = old })
 }
 
+var testWx = aiWeather{wind: "two four zero at six", altimeter: "three zero zero eight", handoff: "Keystone, two eight two point zero"}
+
+func TestAIStartupAndHandoffLines(t *testing.T) {
+	c := controller.AICall{Kind: controller.AIStartup, Callsign: "SHELL 1-1", Spoken: "Shell one one", Size: 1, Type: "KC-135", DistNm: 7, Angels: 6}
+	first, answer := aiCallLines(c, "Bodo Tower", testWx)
+	if first != "Bodo Ground, Shell one one, single KC-135, request startup." || !strings.HasPrefix(answer, "Shell one one, Bodo Ground, startup approved") {
+		t.Errorf("startup: %q / %q", first, answer)
+	}
+	c.Kind = controller.AIHandoff
+	first, answer = aiCallLines(c, "Bodo Tower", testWx)
+	if first != "" || answer != "Shell one one, Bodo Departure, seven miles, angels six, leaving my airspace, contact Keystone, two eight two point zero. Good day." {
+		t.Errorf("handoff: %q / %q", first, answer)
+	}
+}
+
+// AI pilots now say what players say. Straight after an AI call the same call
+// from a real pilot must get through; the AI's own line heard back must not.
+func TestPlayerNotTakenForAIPilot(t *testing.T) {
+	freshChatter(t)
+	for _, k := range []controller.AICallKind{controller.AIStartup, controller.AITaxi, controller.AIReady, controller.AIAirborne, controller.AIHandoff} {
+		for _, cs := range []string{"DODGE 1-1", "COLT 1-1", "HAWG 3-1", "SHELL 1-1"} {
+			resetOwnTX()
+			c := controller.AICall{Kind: k, Callsign: cs, Spoken: cs[:len(cs)-4] + " one one", Size: 2, Type: "F-15", Runway: "27", Clear: true, Angels: 4, DistNm: 7}
+			x := &aiExchange{call: c}
+			x.first, x.answer = aiCallLines(c, "Ramstein Tower", testWx)
+			playAIExchange(x, func([]byte, string) {}, "ETAR-ATC", func(string) {})
+			for _, heard := range []string{
+				"Ramstein Ground, Raider 302, request startup.",
+				"Ramstein Ground, Raider 302, flight of two F-18s, request startup.",
+				"Ramstein Tower, Raider 302, request taxi.",
+				"Ramstein Tower, Raider 302, flight of two F-18s, ready to taxi.",
+				"Ramstein Tower, Raider 302, holding short runway 27.",
+				"Ramstein Tower, Raider 302, airborne, clear active 27.",
+				"Ramstein Tower, Raider 302, airborne, clear active two seven.",
+				"Raider 302, airborne, clear active 27.",
+				"Ramstein Tower, Raider 302, climbing angels four, expect handoff at seven DME.",
+			} {
+				if towerChatter.isEcho(heard) {
+					t.Errorf("after %s %s the pilot's %q is ignored", cs, k, heard)
+				}
+			}
+			if len(echoMessage(x.answer)) >= ownEchoMinWords && !towerChatter.isEcho(x.answer) {
+				t.Errorf("own answer %q not recognised", x.answer)
+			}
+			if x.first != "" && len(echoMessage(x.first)) >= ownEchoMinWords && !towerChatter.isEcho(x.first) {
+				t.Errorf("own line %q not recognised", x.first)
+			}
+		}
+	}
+}
+
 func TestAICallLines(t *testing.T) {
 	for _, cs := range []string{"HAWG 2-1", "COLT 1-1", "PHANTOM 3-1", "UZI 4-1"} {
 		for _, k := range []controller.AICallKind{controller.AITaxi, controller.AIReady, controller.AIAirborne} {
 			for _, follow := range []bool{false, true} {
-				c := controller.AICall{Kind: k, Callsign: cs, Spoken: "Hawg two one", Size: 4, Type: "A-10", Runway: "27", Follow: follow}
-				first, answer := aiCallLines(c, "Ramstein Tower")
+				c := controller.AICall{Kind: k, Callsign: cs, Spoken: "Hawg two one", Size: 4, Type: "A-10", Runway: "27", Follow: follow, Clear: true, Angels: 5, DistNm: 7}
+				first, answer := aiCallLines(c, "Ramstein Tower", testWx)
+				if k == controller.AIReady && !strings.Contains(answer, "wind two four zero at six") {
+					t.Errorf("takeoff clearance without the wind: %q", answer)
+				}
+				if k == controller.AIAirborne && (first != "Ramstein Tower, Hawg two one, airborne, clear active two seven." ||
+					!strings.HasSuffix(answer, "angels five, expect handoff at seven DME.")) {
+					t.Errorf("airborne: %q / %q", first, answer)
+				}
 				if !strings.HasPrefix(first, "Ramstein Tower, Hawg two one") || !strings.HasPrefix(answer, "Hawg two one, Ramstein Tower, ") {
 					t.Errorf("%s %s: %q / %q", cs, k, first, answer)
 				}
 				if k == controller.AITaxi && !strings.Contains(first, "flight of four A-10s") {
 					t.Errorf("taxi call without the flight: %q", first)
 				}
-				if got := strings.Contains(answer, "cleared for takeoff"); got != (k == controller.AIReady) {
+				if got := strings.Contains(answer, "cleared for "); got != (k == controller.AIReady) {
 					t.Errorf("%s: takeoff clearance %v in %q", k, got, answer)
 				}
 			}

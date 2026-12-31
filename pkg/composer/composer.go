@@ -1793,6 +1793,20 @@ func formatWind(fromMag, kts float64) string {
 	return fmt.Sprintf("%s at %s", spellNumberDigits(dir, 3), spellNumberDigits(int(math.Round(kts)), 1))
 }
 
+// SpokenWind, SpokenAltimeter and SpokenHandoff are the tower's wording for
+// lines written outside this package (AI flights, cmd/atc/tower_chatter.go).
+func SpokenWind(fromMag, kts float64) string { return formatWind(fromMag, kts) }
+
+func SpokenAltimeter(inHg float64) string { return formatAltimeter(inHg) }
+
+// SpokenHandoff is "Keystone, two eight two point zero", "" without a handoff.
+func SpokenHandoff(callsign string, freqMHz float64) string {
+	if callsign == "" || freqMHz <= 0 {
+		return ""
+	}
+	return callsign + ", " + spellFrequency(freqMHz)
+}
+
 func formatAltimeter(inHg float64) string {
 	hundredths := int(math.Round(inHg * 100))
 	return spellAltimeter(hundredths/100, hundredths%100)

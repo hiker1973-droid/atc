@@ -22,9 +22,9 @@ import (
 //
 // Real pilots come first: nothing starts unless the net has been quiet, and a
 // pilot keying during the AI's call gets the frequency, not the tower's canned
-// answer. A call that has waited too long is dropped, never said late. The
-// lines carry no wind or numbers that change, so each is rendered once and kept
-// on disk. A file tower_chatter.off beside atc.exe silences it.
+// answer. A call that has waited too long is dropped, never said late. Wind and
+// altimeter are the mission's and the wording is fixed per flight, so each line
+// is rendered once per weather and kept on disk. A file tower_chatter.off beside atc.exe silences it.
 
 var flagTowerChatter bool
 
@@ -37,10 +37,16 @@ const (
 
 // aiCallMaxAge: older than this the moment has passed.
 var aiCallMaxAge = map[controller.AICallKind]time.Duration{
+	controller.AIStartup:  60 * time.Second,
 	controller.AITaxi:     45 * time.Second,
 	controller.AIReady:    25 * time.Second,
 	controller.AIAirborne: 40 * time.Second,
+	controller.AIHandoff:  40 * time.Second,
 }
+
+// aiCallRank: a jet at the hold is about to roll, a parked one can wait.
+var aiCallRank = map[controller.AICallKind]int{controller.AIReady: 0, controller.AIStartup: 2, controller.AITaxi: 1,
+	controller.AIAirborne: 1, controller.AIHandoff: 1}
 
 // towerChatterVoices are American men; a flight keeps the same one.
 var towerChatterVoices = []string{elBrian, elEric, elRoger, elAdam, elHank}
@@ -150,8 +156,11 @@ func towerChatterVoice(callsign string) voiceProfile {
 
 // aiCallLines is what the flight says and what the tower answers. The wording
 // varies by flight, not by chance, so the same mission reuses its clips.
-func aiCallLines(c controller.AICall, tower string) (first, answer string) {
+// It is the sequence a player gets (composer.go): the same calls, answers and
+// departure angels. first is empty for the tower's own handoff call.
+func aiCallLines(c controller.AICall, tower string, wx aiWeather) (first, answer string) {
 	rwy := spellRunwayWords(c.Runway)
+	field := strings.TrimSuffix(tower, " Tower")
 	who := c.Spoken
 	switch {
 	case c.Size > 1 && c.Type != "":
@@ -163,35 +172,52 @@ func aiCallLines(c controller.AICall, tower string) (first, answer string) {
 	}
 	alt := flightHash(c.Callsign)%2 == 1
 	switch c.Kind {
+	case controller.AIStartup:
+		first = fmt.Sprintf("%s Ground, %s, request startup.", field, who)
+		if alt {
+			return first, fmt.Sprintf("%s, %s Ground, startup approved, altimeter %s, advise ready to taxi.", c.Spoken, field, wx.altimeter)
+		}
+		return first, fmt.Sprintf("%s, %s Ground, startup approved.", c.Spoken, field)
+	case controller.AIHandoff:
+		dest := "frequency change approved"
+		if wx.handoff != "" {
+			dest = "contact " + wx.handoff
+		}
+		return "", fmt.Sprintf("%s, %s Departure, %s miles, angels %s, leaving my airspace, %s. Good day.",
+			c.Spoken, field, smallNumber(c.DistNm), smallNumber(c.Angels), dest)
 	case controller.AITaxi:
 		if alt {
 			return fmt.Sprintf("%s, %s, ready to taxi.", tower, who),
-				fmt.Sprintf("%s, %s, cleared to taxi runway %s, hold short and call ready.", c.Spoken, tower, rwy)
+				fmt.Sprintf("%s, %s, altimeter %s, cleared to taxi runway %s, hold short and call ready.", c.Spoken, tower, wx.altimeter, rwy)
 		}
 		return fmt.Sprintf("%s, %s, request taxi.", tower, who),
-			fmt.Sprintf("%s, %s, taxi to runway %s, hold short.", c.Spoken, tower, rwy)
+			fmt.Sprintf("%s, %s, taxi to runway %s, altimeter %s, hold short, advise ready.", c.Spoken, tower, rwy, wx.altimeter)
 	case controller.AIReady:
-		first = fmt.Sprintf("%s, %s, holding short runway %s, ready for departure.", tower, c.Spoken, rwy)
-		if alt {
-			first = fmt.Sprintf("%s, %s, number one, runway %s, request takeoff.", tower, c.Spoken, rwy)
-			if c.Follow {
-				first = fmt.Sprintf("%s, %s, holding short runway %s, request takeoff.", tower, c.Spoken, rwy)
-			}
-		}
+		first = fmt.Sprintf("%s, %s, holding short runway %s.", tower, c.Spoken, rwy)
+		follow := ""
 		if c.Follow {
-			return first, fmt.Sprintf("%s, %s, follow the departing traffic, runway %s, cleared for takeoff.", c.Spoken, tower, rwy)
+			follow = "follow the departing traffic, "
 		}
-		return first, fmt.Sprintf("%s, %s, runway %s, cleared for takeoff.", c.Spoken, tower, rwy)
-	case controller.AIAirborne:
 		if alt {
-			return fmt.Sprintf("%s, %s, airborne, runway %s.", tower, c.Spoken, rwy),
-				fmt.Sprintf("%s, %s, roger, frequency change approved, good day.", c.Spoken, tower)
+			return first, fmt.Sprintf("%s, %s, %srunway %s, wind %s, cleared for departure, report airborne when clear.", c.Spoken, tower, follow, rwy, wx.wind)
 		}
-		return fmt.Sprintf("%s, %s is airborne.", tower, c.Spoken),
-			fmt.Sprintf("%s, %s, copy airborne, switch approved.", c.Spoken, tower)
+		return first, fmt.Sprintf("%s, %s, %swind %s, runway %s, cleared for takeoff. Report airborne when clear.", c.Spoken, tower, follow, wx.wind, rwy)
+	case controller.AIAirborne:
+		first = fmt.Sprintf("%s, %s, airborne, clear active %s.", tower, c.Spoken, rwy)
+		if !c.Clear {
+			first = fmt.Sprintf("%s, %s, airborne.", tower, c.Spoken) // a wingman is still on it
+		}
+		verb := "climb angels"
+		if alt {
+			verb = "proceed to angels"
+		}
+		return first, fmt.Sprintf("%s, %s, %s %s, expect handoff at %s DME.", c.Spoken, tower, verb, smallNumber(c.Angels), smallNumber(c.DistNm))
 	}
 	return "", ""
 }
+
+// aiWeather is what the tower's answers need besides the call itself.
+type aiWeather struct{ wind, altimeter, handoff string }
 
 func smallNumber(n int) string {
 	words := []string{"zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"}
@@ -203,7 +229,9 @@ func smallNumber(n int) string {
 
 // aiCallFresh: the call still fits what the jet is doing.
 func aiCallFresh(c controller.AICall, now time.Time, ctrl *controller.ATCController) bool {
-	return now.Sub(c.At) <= aiCallMaxAge[c.Kind] && (c.Kind != controller.AIReady || ctrl.AIReadyStillOK(c.Callsign))
+	return now.Sub(c.At) <= aiCallMaxAge[c.Kind] &&
+		(c.Kind != controller.AIReady || ctrl.AIReadyStillOK(c.Callsign)) &&
+		(c.Kind != controller.AIStartup || ctrl.AIStillParked(c.Callsign))
 }
 
 // nextAICall drops stale calls and picks the next one: a jet at the hold first
@@ -213,7 +241,7 @@ func nextAICall(pending []controller.AICall, now time.Time, ctrl *controller.ATC
 	for _, c := range pending {
 		if aiCallFresh(c, now, ctrl) {
 			rest = append(rest, c)
-			if pick < 0 || (c.Kind == controller.AIReady && rest[pick].Kind != controller.AIReady) {
+			if pick < 0 || aiCallRank[c.Kind] < aiCallRank[rest[pick].Kind] {
 				pick = len(rest) - 1
 			}
 		}
@@ -223,6 +251,17 @@ func nextAICall(pending []controller.AICall, now time.Time, ctrl *controller.ATC
 	}
 	c := rest[pick]
 	return &c, append(rest[:pick:pick], rest[pick+1:]...)
+}
+
+// aiAnswerVoice: Ground, Tower and Departure sound as they do for a player.
+func aiAnswerVoice(kind controller.AICallKind) voiceProfile {
+	switch kind {
+	case controller.AIStartup:
+		return groundProfile(currentTowerVoice())
+	case controller.AIHandoff:
+		return departureProfile(currentTowerVoice())
+	}
+	return towerShiftProfile(currentTowerVoice(), time.Now())
 }
 
 // runTowerChatter watches the AI flights and queues their exchanges on txChan,
@@ -251,12 +290,16 @@ func runTowerChatter(ctx context.Context, apiKey, tower string, freqMHz float64,
 			continue
 		}
 		x := aiExchange{call: *call}
-		x.first, x.answer = aiCallLines(*call, tower)
+		var wx aiWeather
+		wx.wind, wx.altimeter, wx.handoff = ctrl.AIWeather()
+		x.first, x.answer = aiCallLines(*call, tower, wx)
 		ttsCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 		var err error
-		x.firstMP3, err = synthesizeSpeechKept(ttsCtx, apiKey, x.first, towerChatterVoice(call.Callsign))
+		if x.first != "" {
+			x.firstMP3, err = synthesizeSpeechKept(ttsCtx, apiKey, x.first, towerChatterVoice(call.Callsign))
+		}
 		if err == nil {
-			x.answerMP3, err = synthesizeSpeechKept(ttsCtx, apiKey, x.answer, towerShiftProfile(currentTowerVoice(), time.Now()))
+			x.answerMP3, err = synthesizeSpeechKept(ttsCtx, apiKey, x.answer, aiAnswerVoice(call.Kind))
 		}
 		cancel()
 		if err != nil {
@@ -286,15 +329,17 @@ func runTowerChatter(ctx context.Context, apiKey, tower string, freqMHz float64,
 // cooldown for its own answer only, so a pilot can break in on the AI.
 func playAIExchange(x *aiExchange, send func(mp3 []byte, name string), towerName string, mute func(text string)) {
 	started := time.Now()
-	log.Info().Str("flight", x.call.Callsign).Str("line", x.first).Msg("AI pilot on air")
-	noteOwnTX(towerChatter.freq, x.first)
-	towerChatter.setOnAir(x.call.Callsign, true)
-	send(x.firstMP3, x.call.Callsign)
-	towerChatter.setOnAir(x.call.Callsign, false)
+	if x.first != "" {
+		log.Info().Str("flight", x.call.Callsign).Str("line", x.first).Msg("AI pilot on air")
+		noteOwnPilotTX(towerChatter.freq, x.first, x.call.Callsign)
+		towerChatter.setOnAir(x.call.Callsign, true)
+		send(x.firstMP3, x.call.Callsign)
+		towerChatter.setOnAir(x.call.Callsign, false)
+	}
 	if towerChatter.heardSince(started) {
 		log.Info().Str("flight", x.call.Callsign).Msg("AI exchange cut short — a pilot is on the net")
 	} else {
-		noteOwnTX(towerChatter.freq, x.answer)
+		noteOwnPilotTX(towerChatter.freq, x.answer, x.call.Callsign)
 		mute(x.answer)
 		log.Info().Str("text", x.answer).Msg("Tower TX to AI flight")
 		send(x.answerMP3, towerName)
