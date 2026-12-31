@@ -142,6 +142,18 @@ func TestTowerNeverHearsItsAIPilots(t *testing.T) {
 	}
 }
 
+// The pilot is heard while the tower answers an AI flight; nothing of ours is.
+func TestPilotHeardOverTowersOwnAnswer(t *testing.T) {
+	freshChatter(t)
+	towerChatter.setOnAir("COLT 1-1", true)
+	towerChatter.setOnAir("COLT 1-1", false)
+	for name, want := range map[string]bool{"Raider 302 | Jedi": true, "ETAR-ATC": false, "COLT-1-1": false, "COLT 1-1": false, "": false} {
+		if got := towerChatter.realPilot(name); got != want {
+			t.Errorf("%q: real pilot %v, want %v", name, got, want)
+		}
+	}
+}
+
 func TestPlayAIExchange(t *testing.T) {
 	for _, breakIn := range []bool{false, true} {
 		freshChatter(t)

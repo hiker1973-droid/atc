@@ -111,6 +111,16 @@ func (t *towerChatterState) ownPilot(srsName string) bool {
 	return srsName == "" && t.onAir
 }
 
+// realPilot is true for a named client that is none of ours. The tower mutes
+// its receiver while it speaks and about 5 s beyond, so as not to hear itself.
+// With AI flights to answer it is often speaking: Ramstein 2026-12-31 13:00:13,
+// Raider 302's taxi call came during that and only "Request taxi." got through.
+// Our own audio always comes from a "-ATC" client, an AI pilot, or one so new
+// that it has no name yet; those stay muted.
+func (t *towerChatterState) realPilot(srsName string) bool {
+	return srsName != "" && !strings.HasSuffix(srsName, "-ATC") && !t.isName(srsName)
+}
+
 func (t *towerChatterState) setOnAir(name string, on bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()

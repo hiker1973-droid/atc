@@ -1788,8 +1788,9 @@ func srsLoop(ctx context.Context, addr string, freqMHz float64, callsign, apiKey
 				}
 				log.Debug().Str("origin", origin).Int("opusBytes", len(opusBytes)).Msg("voice packet accepted")
 
-				// TX cooldown — ignore all audio for 4s after we transmit
-				if rxMuted(txCooldown, freqMHz) {
+				// TX cooldown — ignore all audio for 4s after we transmit. Not a pilot
+				// known by name where AI flights keep the tower talking.
+				if rxMuted(txCooldown, freqMHz) && !((flagTowerChatter || flagRadioStory) && towerChatter.realPilot(srsNames.name(origin))) {
 					log.Debug().Str("origin", origin).Msg("TX cooldown — ignoring")
 					continue
 				}
