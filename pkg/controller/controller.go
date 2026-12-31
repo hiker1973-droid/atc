@@ -1494,7 +1494,7 @@ func isModexReadback(lower string) bool {
 // ParseIntent converts a raw STT transcript into an ATCRequest.
 // Returns nil if the transmission is not addressed to this tower.
 func ParseIntent(text string, towerCallsign string) *ATCRequest {
-	text = shipDigitRe.ReplaceAllString(text, "$1, $2-ship")
+	text = shipDigitRe.ReplaceAllString(NameCommand(text), "$1, $2-ship")
 	lower := strings.ToLower(text)
 
 	// Extract keywords from callsign for fuzzy matching.

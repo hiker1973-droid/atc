@@ -34,7 +34,7 @@ var radioCheckPhrases = []string{"radio check", "comm check", "comms check", "co
 // extractCallsignSkippingAddress takes the first exact prefix followed by a
 // space or comma, so "union marshal" would not match "Union Marshall".
 var commandAddresses = []string{"vsfg-7-command", "vsfg 7 command", "red-command", "red command", "commander", "command",
-	"keystone", "key stone", // Command in the Germany missions (operator 2026-12-30)
+	"keystone", "key stone", // Command in the Germany (operator 2026-12-30) and Kola (2026-12-31) missions
 	"union marshall", "union marshal", "unit marshall", "marshall", "marshal",
 	"deck boss", "deckboss", "hitman 1-1", "hitman one one", "hitman",
 	"overlord actual", "overlord"}

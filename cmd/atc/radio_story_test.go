@@ -76,7 +76,7 @@ func TestKeystoneIsAddressed(t *testing.T) {
 			t.Errorf("%q: callsign %q", call, cs)
 		}
 	}
-	for _, af := range airfield.FieldsForMap("germany") {
+	for _, af := range append(airfield.FieldsForMap("germany"), append(airfield.FieldsForMap("kola"), airfield.KolaFoothold...)...) {
 		if af.HandoffCallsign != "Keystone" || !af.HandsOffToCommand() {
 			t.Errorf("%s hands off to %q", af.ICAO, af.HandoffCallsign)
 		}

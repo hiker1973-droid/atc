@@ -256,6 +256,7 @@ func deckbossLoop(ctx context.Context, srsAddr string, freqMHz float64, apiKey, 
 	}()
 
 	handleDeckbossCall := func(text, callsign, origin string) {
+		text = controller.NameCommand(text) // "pushing Keystone"
 		lower := strings.ToLower(text)
 
 		// Address-led guard: pilot calls for §1 / §2 / §6 always lead with

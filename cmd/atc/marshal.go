@@ -769,6 +769,7 @@ func marshalLoop(ctx context.Context, srsAddr string, freqMHz float64, apiKey, e
 
 // handleMarshalCall processes a recognized marshal transmission.
 func handleMarshalCall(text, callsign string, stack *state.MarshalStack, comp *composer.ATCComposer, transmit func(string), atcCtrl *controller.ATCController) {
+	text = controller.NameCommand(text) // "pushing Keystone"
 	lower := strings.ToLower(text)
 	// Self-echo guard: pilot calls lead with the address — "Marshal", "Union
 	// Marshal", or one of Whisper's garbles of it (see marshalAddressRe).

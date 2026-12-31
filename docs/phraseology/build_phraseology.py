@@ -465,7 +465,7 @@ def build():
         rows = []
         for tw in t["towers"]:
             rows.append((tw["name"], f3(tw["freq"]), "Two-way", "Callsign: %s" % tw["name"]))
-        rows.append(("Command", f3(t["command"]), "Two-way", "Callsign: Keystone (or \"Command\")" if t["key"] == "germany" else "Callsign: vSFG-7-Command"))
+        rows.append(("Command", f3(t["command"]), "Two-way", "Callsign: Keystone (or \"Command\")" if t["key"] in ("germany", "kola") else "Callsign: vSFG-7-Command"))
         if t.get("jtac"):
             note = "9-line targets 1-3" if t.get("jtac2") else "9-line training targets"
             rows.append(("Hitman 1-1  -  JTAC", f3(t["jtac"]) + " FM", "Two-way", note))

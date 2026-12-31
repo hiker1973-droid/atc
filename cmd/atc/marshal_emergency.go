@@ -4,6 +4,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/vsfg7/atc/pkg/controller"
 )
 
 // Day 2026-12-15 19:33-19:39: "Marshal Raider 303 declaring emergency" was an
@@ -57,7 +59,7 @@ func classifyMarshalEmergency(lower string) marshalIntent {
 // replies carry "Union Marshal" / "roger", so their echo stays out, and a call
 // for another station is left alone.
 func unaddressedEmergencyCallsign(text string) string {
-	lower := strings.ToLower(text)
+	lower := strings.ToLower(controller.NameCommand(text))
 	if classifyMarshalEmergency(lower) != marshalEmergency ||
 		containsAny(lower, "marshal", "union", "onion", "roger", "copy", "paddles", "deckboss", "tower", "command", "darkstar", "overlord") {
 		return ""

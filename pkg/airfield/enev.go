@@ -27,7 +27,7 @@ var ENEV = &Airfield{
 	ATISFreqMHz:     248.800,
 	DepartureDistNm: 7,
 	DepartureAngels: 5, // TODO verify against the terrain around the field
-	HandoffCallsign: "command",
+	HandoffCallsign: "Keystone",
 	HandoffFreqMHz:  282.000,
 	HandoffPreset:   "channel one", // Command is COMM1 CH1 on the Viper Kola ladder; Hornet has it on CH4
 	BreakDirections: map[string]string{

@@ -38,7 +38,7 @@ func isIFE(lower string) bool { return ifeRe.MatchString(lower) }
 // ("2-0-0 is declaring an emergency, low fuel", Day 2026-12-01 20:02, ignored)
 // when this tower already knows the radio as an aircraft. nil otherwise.
 func (c *ATCController) UnaddressedEmergency(text, towerCallsign, origin string) *ATCRequest {
-	lower := strings.ToLower(text)
+	lower := strings.ToLower(NameCommand(text))
 	declared := isIFE(lower) || containsAny(lower, "mayday", "pan pan", "pan-pan") ||
 		(containsAny(lower, "declaring", "declare") && strings.Contains(lower, "emergency"))
 	if !declared || origin == "" || containsAny(lower, "not declar", "cancel", "no longer", "command", "marshal", "paddles") {
