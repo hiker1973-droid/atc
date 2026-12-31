@@ -42,6 +42,16 @@ func NewEngine(s *Story, station string) *Engine {
 	return e
 }
 
+// Follow takes over old's feed, so a story picked mid-mission knows at once
+// what is in it. False when that feed watches other players or another home.
+func (e *Engine) Follow(old *Engine) bool {
+	if e.S.Theatre != old.S.Theatre || e.S.Home != old.S.Home || e.S.Players != old.S.Players {
+		return false
+	}
+	e.Feed, e.V.Missions = old.Feed, old.V.Missions
+	return true
+}
+
 func (e *Engine) rewind() {
 	e.V.Story, e.V.Started, e.V.LastAir = e.S.ID, -1, 0
 	e.V.Lines, e.V.Due, e.V.Who = map[string]LineState{}, map[string]float64{}, map[string]string{}

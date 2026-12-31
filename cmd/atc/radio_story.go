@@ -164,7 +164,11 @@ func runRadioStory(ctx context.Context, apiKey, theatre, icao string, st storySt
 		if ctl.Story != "" && ctl.Story != s.ID {
 			if other := loadStory(ctl.Story, theatre, icao); other != nil {
 				s = other
-				e = engine(s) // positions arrive with the next Tacview connection
+				if next := story.NewEngine(s, st.key); next.Follow(e) {
+					e = next
+				} else {
+					e = engine(s) // positions arrive with the next Tacview connection
+				}
 			}
 		}
 		if n%5 == 0 {

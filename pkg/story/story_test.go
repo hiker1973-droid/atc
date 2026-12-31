@@ -238,6 +238,22 @@ func TestOtherMissionStaysSilent(t *testing.T) {
 	}
 }
 
+// A story picked while another is loaded needs no new Tacview connection.
+func TestSwitchingStoryMidMission(t *testing.T) {
+	w := newWorld(t, "command")
+	w.setup()
+	w.e.Control(false, 1)
+	w.run(60)
+	other := NewEngine(ironHand(t), "command")
+	if !other.Follow(w.e) {
+		t.Fatal("same players and home, feed not taken over")
+	}
+	w.e = other
+	w.e.Control(true, 2)
+	w.run(130)
+	w.want("1")
+}
+
 // Every story file in the repo must load.
 func TestStoryFiles(t *testing.T) {
 	all, errs := Dir("../../stories")
