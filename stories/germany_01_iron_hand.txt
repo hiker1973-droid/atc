@@ -17,7 +17,7 @@
 # options: late 5:00 (drop it when older; normally 3:00)
 #          unless radars 3    (not once that many are destroyed)
 #          needs 6            (only after line 6 has played)
-title: Iron Hand
+title: Iron Hand 1988
 theatre: germany
 mission: IRON_HAND
 not mission: GER05

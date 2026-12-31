@@ -297,6 +297,14 @@
   .region-btn:disabled { opacity: 0.5; cursor: default; }
   .region-btn.update { background: #3d2f0a33; color: var(--gold); border-color: #7a5f1f99; margin-left: 0.35rem; }
   .region-btn.update:hover { background: #7a5f1f66; color: var(--hx-ffffff, #fff); }
+  /* Mission dialogue: one line per radio story, Start / Stop */
+  .dlg-row { display: flex; align-items: center; gap: 0.8rem; flex-wrap: wrap; padding: 0.4rem 0; border-top: 1px solid var(--border); }
+  .dlg-row:first-child { border-top: none; padding-top: 0; }
+  .dlg-map { flex: 0 0 5.5rem; color: var(--label); }
+  .dlg-name { flex: 0 1 12rem; font-weight: 600; font-size: 0.92rem; }
+  .dlg-state { flex: 1 1 14rem; color: var(--muted); }
+  .dlg-state.on { color: var(--green); } .dlg-state.wait { color: var(--gold); }
+  .dlg-row .region-btn { margin-left: 0; min-width: 8.5rem; }
   .upd-chip { display: none; margin-left: 0.5rem; font-size: 0.75rem; color: var(--gold); max-width: 28rem;
               white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
   .upd-chip.ok { color: var(--green); } .upd-chip.fail { color: var(--red); white-space: normal; }
@@ -388,6 +396,13 @@
        what is live during a session first - the roles, who is airborne,
        the airfield lines, weather and the carrier, the radio - and the
        after-the-session panels last. ElevenLabs credits moved to Stats. -->
+
+  <!-- Mission dialogue (operator 2026-12-31: "a button on night which we can
+       start the mission dialog"): the Radio Story page's Start and Stop -->
+  <section class="panel" id="dlgPanel" style="display:none">
+    <h3>Mission dialogue <a class="sub" id="dlgLink" href="/story">See every line</a></h3>
+    <div id="dlgRows"></div>
+  </section>
 
   <!-- Role cards, with the selected theatre's towers all at once -->
   <div class="role-bar">
@@ -1616,8 +1631,55 @@ async function loadModalLog() {
 // ──────────────────────────────────────────────────────────────────────────
 // Refresh loop
 // ──────────────────────────────────────────────────────────────────────────
+// Mission dialogue: the radio stories of the rig this page drives. The Radio
+// Story page has the lines; this is just Start and Stop.
+const DLG_MAPS = { germany: 'Germany', kola: 'Kola' };   // always listed, story or not
+async function refreshDialogue() {
+  const rig = RIG;
+  let v = null;
+  try {
+    const r = await fetch(api('/api/story'), { cache: 'no-store' });
+    if (r.ok) v = await r.json();
+  } catch (e) { /* rig down, or a launcher from before radio stories */ }
+  if (rig !== RIG) return;
+  $('dlgPanel').style.display = v ? '' : 'none';
+  if (!v) return;
+  const c = v.control, cmd = v.stations.command, twr = v.stations.tower;
+  const rows = v.stories.map(s => {
+    const map = DLG_MAPS[s.theatre] || (THEATRES[s.theatre] || {}).label || s.theatre;
+    const on = c.run && c.story === s.id, fits = v.fits[s.id];
+    let cls = '', text = 'Ready to start';
+    if (!fits) text = 'Load this mission on the server first';
+    else if (!(cmd.up && twr.up)) { cls = 'wait'; text = `Start the ${map} roles first`; }
+    else if (on && (cmd.note || twr.note)) { cls = 'wait'; text = cmd.note || twr.note; }
+    else if (on && !cmd.pilot) { cls = 'wait'; text = 'Running, waiting for a pilot to get in a jet'; }
+    else if (on) { cls = 'on'; text = 'Running'; }
+    const btn = on
+      ? `<button class="region-btn stop" data-stop="1">■ Stop dialogue</button>`
+      : `<button class="region-btn start" data-start="${elEsc(s.id)}"${fits ? '' : ' disabled'}>▶ Start dialogue</button>`;
+    return [map, `<div class="dlg-row"><span class="dlg-map">${elEsc(map)}</span><span class="dlg-name">${elEsc(s.title)}</span><span class="dlg-state ${cls}">${elEsc(text)}</span>${btn}</div>`];
+  });
+  for (const [key, map] of Object.entries(DLG_MAPS))
+    if (!v.stories.some(s => s.theatre === key))
+      rows.push([map, `<div class="dlg-row"><span class="dlg-map">${map}</span><span class="dlg-name">Iron Hand</span><span class="dlg-state">No dialogue written yet</span><button class="region-btn start" disabled>▶ Start dialogue</button></div>`]);
+  const html = rows.sort((a, b) => a[0].localeCompare(b[0])).map(r => r[1]).join('');
+  if ($('dlgRows').dataset.html !== html) { $('dlgRows').innerHTML = html; $('dlgRows').dataset.html = html; }
+}
+$('dlgLink').onclick = () => localStorage.setItem('storyRig', RIG);   // same server there
+$('dlgRows').onclick = async e => {
+  const b = e.target.closest('button');
+  if (!b || b.disabled) return;
+  b.disabled = true;
+  try {
+    const r = await fetch(api(b.dataset.start ? '/api/story/start?story=' + encodeURIComponent(b.dataset.start) : '/api/story/stop'), { method: 'POST' });
+    if (!r.ok) alert(await r.text());
+  } catch (err) { alert('This server did not answer.'); }
+  $('dlgRows').dataset.html = '';
+  refreshDialogue();
+};
+
 async function refreshAll() {
-  await Promise.all([refreshRoles(), refreshTowers(), refreshCarrier(), refreshHealth(), refreshAirborne(), refreshSides()]);
+  await Promise.all([refreshRoles(), refreshTowers(), refreshCarrier(), refreshHealth(), refreshAirborne(), refreshSides(), refreshDialogue()]);
   renderCards();
   renderMissionClock();
   renderWeather();
