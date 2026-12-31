@@ -305,6 +305,7 @@
   .dlg-state { flex: 1 1 14rem; color: var(--muted); }
   .dlg-state.on { color: var(--green); } .dlg-state.wait { color: var(--gold); }
   .dlg-row .region-btn { margin-left: 0; min-width: 8.5rem; }
+  .dlg-row .region-btn.stop { min-width: 5rem; }
   .upd-chip { display: none; margin-left: 0.5rem; font-size: 0.75rem; color: var(--gold); max-width: 28rem;
               white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
   .upd-chip.ok { color: var(--green); } .upd-chip.fail { color: var(--red); white-space: normal; }
@@ -1654,14 +1655,14 @@ async function refreshDialogue() {
     else if (on && (cmd.note || twr.note)) { cls = 'wait'; text = cmd.note || twr.note; }
     else if (on && !cmd.pilot) { cls = 'wait'; text = 'Running, waiting for a pilot to get in a jet'; }
     else if (on) { cls = 'on'; text = 'Running'; }
-    const btn = on
-      ? `<button class="region-btn stop" data-stop="1">■ Stop dialogue</button>`
-      : `<button class="region-btn start" data-start="${elEsc(s.id)}"${fits ? '' : ' disabled'}>▶ Start dialogue</button>`;
+    // Start is always there (operator 2026-12-31 took a lone Stop for a missing Start).
+    const btn = `<button class="region-btn start" data-start="${elEsc(s.id)}"${on ? ' data-again="1"' : ''}${fits ? '' : ' disabled'}>▶ ${on ? 'Start again' : 'Start dialogue'}</button>`
+      + `<button class="region-btn stop" data-stop="1"${on ? '' : ' disabled'}>■ Stop</button>`;
     return [map, `<div class="dlg-row"><span class="dlg-map">${elEsc(map)}</span><span class="dlg-name">${elEsc(s.title)}</span><span class="dlg-state ${cls}">${elEsc(text)}</span>${btn}</div>`];
   });
   for (const [key, map] of Object.entries(DLG_MAPS))
     if (!v.stories.some(s => s.theatre === key))
-      rows.push([map, `<div class="dlg-row"><span class="dlg-map">${map}</span><span class="dlg-name">Iron Hand</span><span class="dlg-state">No dialogue written yet</span><button class="region-btn start" disabled>▶ Start dialogue</button></div>`]);
+      rows.push([map, `<div class="dlg-row"><span class="dlg-map">${map}</span><span class="dlg-name">Iron Hand</span><span class="dlg-state">No dialogue written yet</span><button class="region-btn start" disabled>▶ Start dialogue</button><button class="region-btn stop" disabled>■ Stop</button></div>`]);
   const html = rows.sort((a, b) => a[0].localeCompare(b[0])).map(r => r[1]).join('');
   if ($('dlgRows').dataset.html !== html) { $('dlgRows').innerHTML = html; $('dlgRows').dataset.html = html; }
 }
@@ -1669,6 +1670,7 @@ $('dlgLink').onclick = () => localStorage.setItem('storyRig', RIG);   // same se
 $('dlgRows').onclick = async e => {
   const b = e.target.closest('button');
   if (!b || b.disabled) return;
+  if (b.dataset.again && !confirm('Start this dialogue again from the first line?')) return;
   b.disabled = true;
   try {
     const r = await fetch(api(b.dataset.start ? '/api/story/start?story=' + encodeURIComponent(b.dataset.start) : '/api/story/stop'), { method: 'POST' });
