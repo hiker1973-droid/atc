@@ -708,6 +708,7 @@ func run(cmd *cobra.Command, args []string) error {
 			Float64("tempC", w.TempC).
 			Msg("Weather loaded from .miz")
 		bootMiz = mizPath
+		loadAIRoutes(atcCtrl, mizPath)
 		return true
 	}
 	if !seedFromMiz() {
@@ -719,6 +720,7 @@ func run(cmd *cobra.Command, args []string) error {
 		read:        miz.ReadMizWeather,
 		apply: func(w miz.Weather) {
 			atcCtrl.SetFullWeather(w.WindDirTrue, w.WindKts, fieldCeilFt(w.CeilFt, ceilElevFt), w.VisNm, w.AltInHg, flagStaticNight)
+			loadAIRoutes(atcCtrl, w.SourcePath)
 		},
 	}, bootMiz)
 	marshStack := state.NewMarshalStack()
@@ -3464,6 +3466,9 @@ func tacviewLoop(ctx context.Context, addr string, atcCtrl *controller.ATCContro
 				if i := strings.Index(p, "|"); i >= 0 {
 					p = strings.TrimSpace(p[:i])
 					atcCtrl.MarkPlayer(p)
+					if g := extractACMIProp(props, "Group"); g != "" {
+						atcCtrl.SetPlayerRoute(p, miz.GroupKey(g))
+					}
 				}
 				objects[id] = p
 				if positions[id] == nil {

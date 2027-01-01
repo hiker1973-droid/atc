@@ -12,7 +12,9 @@ import (
 
 	"github.com/rs/zerolog/log"
 
+	"github.com/vsfg7/atc/pkg/composer"
 	"github.com/vsfg7/atc/pkg/controller"
+	"github.com/vsfg7/atc/pkg/miz"
 )
 
 // AI flights talking to the tower (operator 2026-12-30, for Germany: "just some
@@ -217,17 +219,42 @@ func aiCallLines(c controller.AICall, tower string, wx aiWeather) (first, answer
 		if !c.Clear {
 			first = fmt.Sprintf("%s, %s, airborne.", tower, c.Spoken) // a wingman is still on it
 		}
-		verb := "climb angels"
+		flight := c.Spoken
+		if c.Size > 1 {
+			flight += " flight"
+		}
+		turn := composer.SpokenTurn(c.Heading, c.Runway)
+		if turn != "" {
+			turn += ", "
+		}
+		verb := "climb to angels"
 		if alt {
 			verb = "proceed to angels"
 		}
-		return first, fmt.Sprintf("%s, %s, %s %s, expect handoff at %s DME.", c.Spoken, tower, verb, smallNumber(c.Angels), smallNumber(c.DistNm))
+		return first, fmt.Sprintf("%s, %s, %s%s %s, expect handoff at %s miles.", flight, tower, turn, verb, smallNumber(c.Angels), smallNumber(c.DistNm))
 	}
 	return "", ""
 }
 
 // aiWeather is what the tower's answers need besides the call itself.
 type aiWeather struct{ wind, altimeter, handoff string }
+
+// loadAIRoutes gives the tower the first leg of every AI jet in the mission.
+func loadAIRoutes(ctrl *controller.ATCController, mizPath string) {
+	if !flagTowerChatter {
+		return
+	}
+	d, err := miz.ReadDepartures(mizPath)
+	if err != nil {
+		log.Warn().Err(err).Msg("AI departure headings not available from this mission")
+	}
+	r := make(map[string]controller.AIRoute, len(d))
+	for name, x := range d {
+		r[name] = controller.AIRoute{To: x.To, AltFt: x.AltFt}
+	}
+	ctrl.SetAIRoutes(r)
+	log.Info().Int("aircraft", len(r)).Str("miz", filepath.Base(mizPath)).Msg("AI departure headings read from the mission")
+}
 
 func smallNumber(n int) string {
 	words := []string{"zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"}

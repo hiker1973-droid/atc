@@ -3,6 +3,8 @@ package controller
 import (
 	"bufio"
 	"fmt"
+	"github.com/paulmach/orb"
+	"math"
 	"os"
 	"reflect"
 	"strings"
@@ -112,6 +114,26 @@ func TestAICalls(t *testing.T) {
 		eq(t, poll(c), "airborne Colt one one 2 false")
 		taxiTo(c, "COLT 1-1", "F-15C", air, 0.5, 0) // back, taxiing in
 		eq(t, poll(c))
+	})
+	t.Run("heading and angels from the mission", func(t *testing.T) {
+		for _, x := range []struct{ fwd, right float64 }{{10, 0}, {0, 10}, {-10, 0}, {0, -10}} {
+			c := setup(t)
+			taxiTo(c, "COLT 1-1", "F-15C", air, 0.5, 0)
+			poll(c)
+			lon, lat := offsetNm(x.fwd, x.right)
+			c.SetAIRoutes(map[string]AIRoute{"COLT 1-1": {To: orb.Point{lon, lat}, AltFt: 8200}})
+			taxiTo(c, "COLT 1-1", "F-15C", air, 0, -1.5)
+			c.allPositions["COLT 1-1"].AltFt = testFieldElevFt + 500
+			ct := c.allPositions["COLT 1-1"]
+			want := c.ToMagnetic(bearingDegFromTo(orb.Point{ct.Lon, ct.Lat}, orb.Point{lon, lat}))
+			got := c.PollAICalls(time.Now())
+			if len(got) != 1 || got[0].Kind != AIAirborne || got[0].Angels != 8 || got[0].Heading < 10 || got[0].Heading > 360 || got[0].Heading%10 != 0 {
+				t.Fatalf("got %+v", got)
+			}
+			if d := math.Abs(math.Mod(float64(got[0].Heading)-want+540, 360) - 180); d > 5.01 {
+				t.Errorf("heading %d, want near %.0f", got[0].Heading, want)
+			}
+		}
 	})
 	t.Run("mission restarted without removing its objects", func(t *testing.T) {
 		c := setup(t)

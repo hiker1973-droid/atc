@@ -44,6 +44,7 @@ type AICall struct {
 	Follow   bool   // AIReady: other traffic is on the runway or ahead
 	Clear    bool   // AIAirborne: nobody of the flight is left on the runway
 	Runway   string
+	Heading  int // AIAirborne: magnetic to its first route point, 1-360 to the nearest 10; 0 = not known
 	Angels   int // AIAirborne: assigned; AIHandoff: what it is passing
 	DistNm   int // the field's departure distance
 	At       time.Time
@@ -63,6 +64,50 @@ const (
 	aiStartupAfter = 30 * time.Second
 	aiStartupGap   = 25 * time.Second
 )
+
+// AIRoute is where a mission sends an AI jet first.
+type AIRoute struct {
+	To    orb.Point
+	AltFt float64
+}
+
+// SetAIRoutes takes the loaded mission's first legs, by unit name or group key.
+func (c *ATCController) SetAIRoutes(r map[string]AIRoute) {
+	c.allPositionsMu.Lock()
+	defer c.allPositionsMu.Unlock()
+	c.aiRoutes = r
+}
+
+// SetPlayerRoute says which entry of SetAIRoutes a player's flight follows.
+func (c *ATCController) SetPlayerRoute(callsign, key string) {
+	c.allPositionsMu.Lock()
+	defer c.allPositionsMu.Unlock()
+	if c.playerRoute == nil {
+		c.playerRoute = map[string]string{}
+	}
+	c.playerRoute[callsign] = key
+}
+
+// headingTo is magnetic, 10 to 360, to the nearest 10.
+func (c *ATCController) headingTo(from, to orb.Point) int {
+	return (int(math.Round(c.ToMagnetic(bearingDegFromTo(from, to))/10))+35)%36*10 + 10
+}
+
+// playerDepartureHeading is toward the first leg of the player's own route, 0
+// when the mission gives none or Tacview does not show the jet.
+func (c *ATCController) playerDepartureHeading(callsign string) int {
+	c.allPositionsMu.RLock()
+	defer c.allPositionsMu.RUnlock()
+	ct := c.lookupContact(callsign)
+	if ct == nil || ct.Gone {
+		return 0
+	}
+	r, ok := c.aiRoutes[c.playerRoute[ct.Callsign]]
+	if !ok {
+		return 0
+	}
+	return c.headingTo(orb.Point{ct.Lon, ct.Lat}, r.To)
+}
 
 type aiFlight struct {
 	said     map[AICallKind]bool
@@ -158,6 +203,13 @@ func (c *ATCController) PollAICalls(now time.Time) []AICall {
 			if kind == AIAirborne { // successive departures get different angels
 				call.Angels = 3 + c.aiAngels%4
 				c.aiAngels++
+				// What the mission has it do, so the jet does as it is told.
+				if r, ok := c.aiRoutes[lead.Callsign]; ok {
+					call.Heading = c.headingTo(pt, r.To)
+					if a := int(math.Round(r.AltFt / 1000)); a >= 2 {
+						call.Angels = a
+					}
+				}
 			}
 			calls = append(calls, call)
 		}

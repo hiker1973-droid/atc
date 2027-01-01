@@ -286,6 +286,8 @@ type ATCController struct {
 	// when a player got near, the last startup call, departures given angels
 	aiAudienceSince, aiStartupAt time.Time
 	aiAngels                     int
+	aiRoutes                     map[string]AIRoute // first legs in the loaded mission, by unit name; players by playerRoute. Guarded by allPositionsMu
+	playerRoute                  map[string]string // player -> key in aiRoutes; guarded by allPositionsMu
 
 	trafficAlertAt  map[string]time.Time
 
@@ -714,10 +716,11 @@ func (c *ATCController) HandleRequest(ctx context.Context, req *ATCRequest) {
 			extra = c.departedWithoutClearance(jet)
 			c.watchDeparture(req.Callsign)
 			s.Remove(req.Callsign)
-			response = c.composer.DepartureRelease(
+			response = c.composer.DepartureReleaseTurn(
 				req.Callsign,
 				s.Airfield.DepartureDistNm,
-				s.Airfield.DepartureAngels,
+				c.playerDepartureHeading(req.Callsign),
+				s.ActiveRunway,
 			)
 			break
 		}
@@ -784,10 +787,11 @@ func (c *ATCController) HandleRequest(ctx context.Context, req *ATCRequest) {
 		extra = c.departedWithoutClearance(jet)
 		c.watchDeparture(req.Callsign)
 		s.Remove(req.Callsign)
-		response = c.composer.DepartureRelease(
+		response = c.composer.DepartureReleaseTurn(
 			req.Callsign,
 			s.Airfield.DepartureDistNm,
-			s.Airfield.DepartureAngels,
+			c.playerDepartureHeading(req.Callsign),
+			s.ActiveRunway,
 		)
 
 	case RequestGoAround:

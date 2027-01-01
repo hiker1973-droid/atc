@@ -1,6 +1,7 @@
 package main
 
 import (
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/vsfg7/atc/pkg/airfield"
 	"github.com/vsfg7/atc/pkg/controller"
+	"github.com/vsfg7/atc/pkg/miz"
 )
 
 func freshChatter(t *testing.T) {
@@ -40,7 +42,7 @@ func TestPlayerNotTakenForAIPilot(t *testing.T) {
 	for _, k := range []controller.AICallKind{controller.AIStartup, controller.AITaxi, controller.AIReady, controller.AIAirborne, controller.AIHandoff} {
 		for _, cs := range []string{"DODGE 1-1", "COLT 1-1", "HAWG 3-1", "SHELL 1-1"} {
 			resetOwnTX()
-			c := controller.AICall{Kind: k, Callsign: cs, Spoken: cs[:len(cs)-4] + " one one", Size: 2, Type: "F-15", Runway: "27", Clear: true, Angels: 4, DistNm: 7}
+			c := controller.AICall{Kind: k, Callsign: cs, Spoken: cs[:len(cs)-4] + " one one", Size: 2, Type: "F-15", Runway: "27", Clear: true, Heading: 60, Angels: 4, DistNm: 7}
 			x := &aiExchange{call: c}
 			x.first, x.answer = aiCallLines(c, "Ramstein Tower", testWx)
 			playAIExchange(x, func([]byte, string) {}, "ETAR-ATC", func(string) {})
@@ -53,6 +55,7 @@ func TestPlayerNotTakenForAIPilot(t *testing.T) {
 				"Ramstein Tower, Raider 302, airborne, clear active 27.",
 				"Ramstein Tower, Raider 302, airborne, clear active two seven.",
 				"Raider 302, airborne, clear active 27.",
+				"Ramstein Tower, Raider 302, turn heading 060, climbing angels four, seven miles.",
 				"Ramstein Tower, Raider 302, climbing angels four, expect handoff at seven DME.",
 			} {
 				if towerChatter.isEcho(heard) {
@@ -69,6 +72,66 @@ func TestPlayerNotTakenForAIPilot(t *testing.T) {
 	}
 }
 
+func TestAIDepartureHeading(t *testing.T) {
+	for _, x := range []struct {
+		size, heading int
+		rwy, want     string
+	}{
+		{2, 60, "27", "Colt one one flight, Ramstein Tower, turn heading zero six zero, "},
+		{1, 360, "27", "Colt one one, Ramstein Tower, turn heading three six zero, "},
+		{2, 280, "27", "Colt one one flight, Ramstein Tower, fly runway heading, "},
+		{2, 360, "01L", "Colt one one flight, Ramstein Tower, fly runway heading, "},
+		{2, 0, "27", "Colt one one flight, Ramstein Tower, "},
+	} {
+		c := controller.AICall{Kind: controller.AIAirborne, Callsign: "COLT 1-1", Spoken: "Colt one one", Size: x.size, Runway: x.rwy, Clear: true, Heading: x.heading, Angels: 8, DistNm: 7}
+		_, got := aiCallLines(c, "Ramstein Tower", testWx)
+		rest, ok := strings.CutPrefix(got, x.want)
+		if !ok || (rest != "climb to angels eight, expect handoff at seven miles." && rest != "proceed to angels eight, expect handoff at seven miles.") {
+			t.Errorf("%+v: %q", x, got)
+		}
+	}
+}
+
+// The real missions, where they are on this PC: every flight gets a heading.
+func TestDepartureHeadingsInMissions(t *testing.T) {
+	home, _ := os.UserHomeDir()
+	dir := filepath.Join(home, "Saved Games", "DCS", "Missions")
+	old := flagTowerChatter
+	flagTowerChatter = true
+	defer func() { flagTowerChatter = old }()
+	for _, f := range []struct {
+		miz string
+		af  *airfield.Airfield
+		lat float64
+		lon float64
+	}{
+		{"Germany/Missions/Cold War VFR Pack/vSFG7_GER05_01_IRON_HAND_v1.6_DAY.miz", airfield.ETAR, 49.4369, 7.57},
+		{"KOLA/Iron Hand 2005 Kola/vSFG7_KOLA05_01_IRON_HAND_v1.5_DAY.miz", airfield.ENBO, 67.2692, 14.3653},
+	} {
+		d, err := miz.ReadDepartures(filepath.Join(dir, f.miz))
+		if os.IsNotExist(err) {
+			t.Skip("mission not here")
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, u := range []string{"SHELL 1-1", "COLT 1-1", "VENOM 1-1", "DODGE 1-1", "HAWG 3-1", "DODGE 2-1", "HAMMER 1-1", "HAMMER 2-1", "HAMMER 3-1", miz.GroupKey("RAIDER 1")} {
+			if _, ok := d[u]; !ok {
+				t.Errorf("%s: no first leg", u)
+				continue
+			}
+			c := controller.NewATCController("Tower", f.af)
+			b := math.Atan2((d[u].To[0]-f.lon)*math.Cos(f.lat*math.Pi/180), d[u].To[1]-f.lat) * 180 / math.Pi
+			t.Logf("%s %s: magnetic %.0f, angels %.0f", f.af.ICAO, u, c.ToMagnetic(math.Mod(b+360, 360)), d[u].AltFt/1000)
+		}
+		for _, u := range []string{"ROUGH RIDER 1-1", "ROUGH RIDER 2-1"} {
+			if _, ok := d[u]; ok {
+				t.Errorf("%s is a helicopter and got a heading", u)
+			}
+		}
+	}
+}
+
 func TestAICallLines(t *testing.T) {
 	for _, cs := range []string{"HAWG 2-1", "COLT 1-1", "PHANTOM 3-1", "UZI 4-1"} {
 		for _, k := range []controller.AICallKind{controller.AITaxi, controller.AIReady, controller.AIAirborne} {
@@ -79,10 +142,10 @@ func TestAICallLines(t *testing.T) {
 					t.Errorf("takeoff clearance without the wind: %q", answer)
 				}
 				if k == controller.AIAirborne && (first != "Ramstein Tower, Hawg two one, airborne, clear active two seven." ||
-					!strings.HasSuffix(answer, "angels five, expect handoff at seven DME.")) {
+					!strings.HasSuffix(answer, "angels five, expect handoff at seven miles.")) {
 					t.Errorf("airborne: %q / %q", first, answer)
 				}
-				if !strings.HasPrefix(first, "Ramstein Tower, Hawg two one") || !strings.HasPrefix(answer, "Hawg two one, Ramstein Tower, ") {
+				if !strings.HasPrefix(first, "Ramstein Tower, Hawg two one") || !strings.HasPrefix(strings.Replace(answer, "one flight,", "one,", 1), "Hawg two one, Ramstein Tower, ") {
 					t.Errorf("%s %s: %q / %q", cs, k, first, answer)
 				}
 				if k == controller.AITaxi && !strings.Contains(first, "flight of four A-10s") {

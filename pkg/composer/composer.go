@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"math/rand"
+	"strconv"
 	"strings"
 )
 
@@ -278,6 +279,36 @@ func (c *ATCComposer) DepartureRelease(callsign string, distNm, angels int) stri
 		fmt.Sprintf("%s, %s, proceed to angels %s, report passing %s DME.", callsign, c.towerCallsign, ang, dist),
 		fmt.Sprintf("%s, %s, proceed to angels %s, frequency change approved at %s DME.", callsign, c.towerCallsign, ang, dist),
 	})
+}
+
+// DepartureReleaseTurn is DepartureRelease with a heading, magnetic; 0 for none
+// (operator 2027-01-01: "turn heading xxx to angels xxx, 7 miles"). The jet is
+// pointed somewhere, so nothing under angels 5: Bodo has 4,000 ft hills inland.
+func (c *ATCComposer) DepartureReleaseTurn(callsign string, distNm, heading int, runway string) string {
+	turn := SpokenTurn(heading, runway)
+	if turn == "" {
+		return c.DepartureRelease(callsign, distNm, 0)
+	}
+	then := "expect handoff at"
+	if !c.expectHandoff {
+		then = "report"
+	}
+	return fmt.Sprintf("%s, %s, %s, %s angels %s, %s %s miles.", callsign, c.towerCallsign, turn,
+		pick([]string{"climb to", "proceed to"}), numberWord(5+rand.Intn(2)), then, numberWord(distNm))
+}
+
+// SpokenTurn is "turn heading zero six zero", or "fly runway heading" when that
+// is about where it goes; "" for heading 0.
+func SpokenTurn(heading int, runway string) string {
+	if heading <= 0 {
+		return ""
+	}
+	if rwy, err := strconv.Atoi(strings.TrimRight(runway, "LRC")); err == nil {
+		if off := (heading - rwy*10 + 540) % 360; off >= 170 && off <= 190 {
+			return "fly runway heading"
+		}
+	}
+	return "turn heading " + spellNumberDigits(heading, 3)
 }
 
 // VerifyHoldShortPosition asks the pilot to confirm their position when
