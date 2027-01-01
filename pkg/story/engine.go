@@ -133,6 +133,9 @@ func (e *Engine) Next() *Line {
 			if at, ok = e.dueAt(l); !ok || at > now {
 				continue
 			}
+			if l.up != "" && !e.airborne(l.up) && now-at <= l.late {
+				continue // its time still runs from the trigger
+			}
 			if l.trig.kind != "spare" {
 				e.V.Due[l.ID] = at
 			}
@@ -187,6 +190,9 @@ func (e *Engine) StillFits(l *Line) bool {
 func (e *Engine) unfit(l *Line) string {
 	if l.unlessSet != "" && e.deadIn(l.unlessSet) >= l.unlessMin {
 		return "no longer true"
+	}
+	if l.up != "" && !e.airborne(l.up) {
+		return l.up + " is not airborne"
 	}
 	if l.trig.kind == "pilot" { // started with a player already flying: the ramp talk is over
 		for u, at := range e.Feed.f.Up {
@@ -255,6 +261,13 @@ func (e *Engine) playersIn() []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+func (e *Engine) airborne(unit string) bool {
+	_, up := e.Feed.f.Up[unit]
+	_, gone := e.Feed.f.Gone[unit]
+	_, down := e.Feed.f.Down[unit]
+	return up && !gone && !down
 }
 
 func (e *Engine) deadIn(set string) int {

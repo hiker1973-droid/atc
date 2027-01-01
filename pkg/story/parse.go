@@ -37,6 +37,7 @@ type Line struct {
 	unlessSet string
 	unlessMin int
 	needs     string
+	up        string // held until this unit is airborne, dropped if it is lost
 }
 
 type trigger struct {
@@ -250,6 +251,10 @@ func (l *Line) option(o string) error {
 		return err
 	case len(f) == 2 && f[0] == "needs":
 		l.needs = f[1]
+		return nil
+	}
+	if len(f) > 1 && f[0] == "up" {
+		l.up = strings.Join(f[1:], " ")
 		return nil
 	}
 	return fmt.Errorf("unknown option %q", o)

@@ -22,6 +22,7 @@ point push: 50.86 9.60
 voice Colt 1-1: eric
 voice Venom 1-1: roger
 voice Dodge 1-1: adam
+voice Hammer 1: gideon
 voice Hawg 1-1: brian
 voice Hawg 5-1: daniel
 voice Rough Rider 1: hank
@@ -97,6 +98,10 @@ Keystone: Victory Main, Keystone, will do. Raider, you heard the man.
 == 19 | The fight | command | dead snowdrift 1 +1:00 | late 4:00 | unless frogfoots 1
 Hawg 5-1: Keystone, Hawg five one, copy Frogfoots coming west. We are staying low.
 Keystone: Hawg five one, Keystone. All players, check your targets, friendly A-10s in the area.
+
+== 25 | The fight | command | dead snowdrift 1 +0:10 | late 1:30 | up HAMMER 1-1
+Keystone: Hammer flight, Keystone. SA-11 is destroyed. You are cleared to start your attack run.
+Hammer 1: Keystone, Hammer one, copy, cleared to attack. Hammer flight is starting the run.
 
 == 20 | The gap opens | command | after 17 +8:00
 Dodge 1-1: Keystone, Dodge one one, off target, bombs gone, everyone coming home.
