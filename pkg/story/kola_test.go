@@ -23,6 +23,11 @@ func TestKolaIronHand(t *testing.T) {
 		for i, u := range []string{"SAM SA-11 NORTH-1", "SAM SA-15 KARESUANDO-1"} {
 			w.add(u, u[:len(u)-2], sam, 68.4+float64(i)/20, 22, 1500)
 		}
+		// v1.7: AI Hornets under the players' name. Parked and flying, they set
+		// off nothing that waits for a player.
+		w.add("RAIDER 3-1", "RAIDER 3", jet, 67.2692, 14.3653, 42)
+		w.run(200)
+		say("", "")
 		w.add("HAWG 5-1", "HAWG 5", jet, 68.6, 21.3, 5000)
 		w.add("Raider 302| Jedi", "RAIDER 1", jet, 67.2692, 14.3653, 42)
 		w.ids["R"] = w.ids["Raider 302| Jedi"]

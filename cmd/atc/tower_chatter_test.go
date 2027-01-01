@@ -106,7 +106,7 @@ func TestDepartureHeadingsInMissions(t *testing.T) {
 		lon float64
 	}{
 		{"Germany/Missions/Cold War VFR Pack/vSFG7_GER05_01_IRON_HAND_v1.6_DAY.miz", airfield.ETAR, 49.4369, 7.57},
-		{"KOLA/Iron Hand 2005 Kola/vSFG7_KOLA05_01_IRON_HAND_v1.6_DAY.miz", airfield.ENBO, 67.2692, 14.3653},
+		{"KOLA/Iron Hand 2005 Kola/vSFG7_KOLA05_01_IRON_HAND_v1.7_DAY.miz", airfield.ENBO, 67.2692, 14.3653},
 	} {
 		d, err := miz.ReadDepartures(filepath.Join(dir, f.miz))
 		if os.IsNotExist(err) {
@@ -115,7 +115,11 @@ func TestDepartureHeadingsInMissions(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, u := range []string{"SHELL 1-1", "COLT 1-1", "VENOM 1-1", "DODGE 1-1", "HAWG 3-1", "DODGE 2-1", "HAMMER 1-1", "HAMMER 2-1", "HAMMER 3-1", miz.GroupKey("RAIDER 1")} {
+		cap := []string{"COLT 1-1"}
+		if f.af == airfield.ENBO {
+			cap = []string{"RAIDER 3-1", "RAIDER 4-1"}
+		}
+		for _, u := range append(cap, "SHELL 1-1", "VENOM 1-1", "DODGE 1-1", "HAWG 3-1", "DODGE 2-1", "HAMMER 1-1", "HAMMER 2-1", "HAMMER 3-1", miz.GroupKey("RAIDER 1")) {
 			if _, ok := d[u]; !ok {
 				t.Errorf("%s: no first leg", u)
 				continue
