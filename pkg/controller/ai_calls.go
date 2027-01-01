@@ -31,6 +31,7 @@ const (
 	AITaxi     AICallKind = "taxi"
 	AIReady    AICallKind = "ready"
 	AIAirborne AICallKind = "airborne"
+	AIClear    AICallKind = "clear"   // the last jet of a flight is off: active clear
 	AIHandoff  AICallKind = "handoff" // the tower's call; the flight says nothing
 )
 
@@ -43,7 +44,7 @@ type AICall struct {
 	Type     string // "A-10", or "" when unknown
 	Wake     string // AIReady: wake turbulence caution, "" for none
 	Follow   bool   // AIReady: other traffic is on the runway or ahead
-	Clear    bool   // AIAirborne: nobody of the flight is left on the runway
+	Clear    bool   // AIAirborne: nobody of the flight is still to take off
 	Runway   string
 	Heading  int // AIAirborne: magnetic to its first route point, 1-360 to the nearest 10; 0 = not known
 	Angels   int // AIAirborne: assigned; AIHandoff: what it is passing
@@ -59,7 +60,6 @@ const (
 	aiMovingFor    = 20 * time.Second
 	aiAirborneMax  = 3000.0 // ft above the field; higher is not just airborne
 	aiPlayerMemory = 30 * time.Minute
-	aiClearByNm    = 4.0 // the airborne call waits for wingmen on the roll until here
 	// Tacview does not show engines starting: parked flights ask one at a time,
 	// smallest first, once a player has been there a moment.
 	aiStartupAfter = 30 * time.Second
@@ -117,6 +117,7 @@ type aiFlight struct {
 	departed bool      // took off from here, seen doing it
 	cleared  time.Time // its takeoff clearance, zero = none yet
 	size     int
+	lastOff  string // the jet last seen on the ground before the flight left
 }
 
 // PollAICalls returns the calls AI flights at this field would make now, each
@@ -216,6 +217,16 @@ func (c *ATCController) PollAICalls(now time.Time) []AICall {
 			calls = append(calls, call)
 		}
 
+		grounded := ""
+		for _, ct := range jets {
+			if ct.AltFt-elev <= onGroundAGLFt {
+				grounded = ct.Callsign
+			}
+		}
+		if grounded != "" {
+			f.lastOff = grounded
+		}
+
 		if agl > onGroundAGLFt {
 			if f.onGround && !f.flown && dist <= aiAudienceNm && agl < aiAirborneMax {
 				f.departed = true
@@ -224,11 +235,20 @@ func (c *ATCController) PollAICalls(now time.Time) []AICall {
 			if !f.departed {
 				continue
 			}
+			// The lead calls airborne at once and gets its heading; the active is
+			// clear when the last of them is off, and that jet says so (Bodo
+			// 2027-01-01: flights of four never called it, and Hammer 3 called it
+			// with a wingman still to go).
 			if !f.said[AIAirborne] {
-				call.Clear = !flightOnRunway(jets, dep, far, elev)
-				if call.Clear || dist >= aiClearByNm {
-					say(AIAirborne)
+				call.Clear = grounded == ""
+				f.said[AIClear] = call.Clear
+				say(AIAirborne)
+			} else if !f.said[AIClear] && grounded == "" {
+				if f.lastOff != "" {
+					call.Callsign = f.lastOff
+					call.Spoken, _ = spokenLineCallsign(f.lastOff)
 				}
+				say(AIClear)
 			} else if dist >= float64(departNm) && agl >= departMinAGLFt {
 				call.Angels = max(1, int(math.Round(lead.AltFt/1000)))
 				say(AIHandoff)
@@ -280,17 +300,6 @@ func (c *ATCController) PollAICalls(now time.Time) []AICall {
 	}
 	sort.Slice(calls, func(i, j int) bool { return calls[i].Callsign < calls[j].Callsign })
 	return calls
-}
-
-// flightOnRunway: a jet of the flight is still on the runway.
-func flightOnRunway(jets []*TacviewContact, dep, far orb.Point, elev float64) bool {
-	for _, ct := range jets {
-		along, off, length := runwayFrame(dep, far, orb.Point{ct.Lon, ct.Lat})
-		if ct.AltFt-elev <= onGroundAGLFt && off <= runwayHalfWidthNm && along >= -runwayEndNm && along <= length+runwayEndNm {
-			return true
-		}
-	}
-	return false
 }
 
 // AIStillParked is checked just before a startup call goes out.

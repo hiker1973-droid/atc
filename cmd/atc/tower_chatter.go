@@ -43,6 +43,7 @@ var aiCallMaxAge = map[controller.AICallKind]time.Duration{
 	controller.AITaxi:     45 * time.Second,
 	controller.AIReady:    25 * time.Second,
 	controller.AIAirborne: 60 * time.Second,
+	controller.AIClear:    60 * time.Second,
 	controller.AIHandoff:  40 * time.Second,
 }
 
@@ -50,7 +51,7 @@ var aiCallMaxAge = map[controller.AICallKind]time.Duration{
 // heading, so those come first, the one nearest its time limit before the other.
 // A parked one can wait.
 var aiCallRank = map[controller.AICallKind]int{controller.AIReady: 0, controller.AIStartup: 2, controller.AITaxi: 1,
-	controller.AIAirborne: 0, controller.AIHandoff: 1}
+	controller.AIAirborne: 0, controller.AIClear: 0, controller.AIHandoff: 1}
 
 // towerChatterVoices are American men; a flight keeps the same one.
 var towerChatterVoices = []string{elBrian, elEric, elRoger, elAdam, elHank}
@@ -163,8 +164,12 @@ func flightHash(callsign string) int {
 }
 
 func towerChatterVoice(callsign string) voiceProfile {
+	n := flightHash(callsign)
+	if _, jet, ok := strings.Cut(callsign, "-"); ok && jet != "1" {
+		n++ // a wingman is another man
+	}
 	return voiceProfile{voice: "echo", speed: 1.15, eleven: elevenVoice{
-		ID: towerChatterVoices[flightHash(callsign)%len(towerChatterVoices)], Name: "AI pilot",
+		ID: towerChatterVoices[n%len(towerChatterVoices)], Name: "AI pilot",
 		Stability: 0.45, Style: 0.3, Speed: 1.15, Model: elFlash}}
 }
 
@@ -222,7 +227,7 @@ func aiCallLines(c controller.AICall, tower string, wx aiWeather) (first, answer
 	case controller.AIAirborne:
 		first = fmt.Sprintf("%s, %s, airborne, clear active %s.", tower, c.Spoken, rwy)
 		if !c.Clear {
-			first = fmt.Sprintf("%s, %s, airborne.", tower, c.Spoken) // a wingman is still on it
+			first = fmt.Sprintf("%s, %s, airborne.", tower, c.Spoken) // the last wingman will call it clear
 		}
 		flight := c.Spoken
 		if c.Size > 1 {
@@ -237,6 +242,9 @@ func aiCallLines(c controller.AICall, tower string, wx aiWeather) (first, answer
 			verb = "proceed to angels"
 		}
 		return first, fmt.Sprintf("%s, %s, %s%s %s, expect handoff at %s miles.", flight, tower, turn, verb, smallNumber(c.Angels), smallNumber(c.DistNm))
+	case controller.AIClear:
+		return fmt.Sprintf("%s, %s, airborne, clear active %s.", tower, c.Spoken, rwy),
+			fmt.Sprintf("%s, %s, roger.", c.Spoken, tower)
 	}
 	return "", ""
 }

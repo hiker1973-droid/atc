@@ -61,11 +61,12 @@ func TestAICallsRamsteinReplay(t *testing.T) {
 				calls = append(calls, a)
 			}
 		})
-		want := []string{"taxi HAWG 2-1", "taxi HAWG 3-1", "ready HAWG 3-1", "ready HAWG 2-1", "airborne HAWG 3-1", "airborne HAWG 2-1"}
+		want := []string{"taxi HAWG 2-1", "taxi HAWG 3-1", "ready HAWG 3-1", "airborne HAWG 3-1", "ready HAWG 2-1",
+			"clear HAWG 3-2", "airborne HAWG 2-1", "clear HAWG 2-4"}
 		angels := 3 // HAWG 3 leads, then the next number up
 		for _, a := range calls {
 			if a.Kind == AIAirborne {
-				if !a.Clear || a.Angels != angels {
+				if a.Clear || a.Angels != angels { // wingmen still to go
 					t.Errorf("airborne call, want angels %d: %+v", angels, a)
 				}
 				angels++
@@ -182,12 +183,14 @@ func TestAICalls(t *testing.T) {
 		}
 		taxiTo(c, "COLT 1-2", "F-15C", air, 0, -0.5) // rolling
 		fly("COLT 1-1", 1.2, 400)
-		eq(t, poll(c)) // the active is not clear yet
-		fly("COLT 1-2", 1.2, 400)
 		a := c.PollAICalls(time.Now())
-		if len(a) != 1 || a[0].Kind != AIAirborne || !a[0].Clear || a[0].Angels != 3 {
+		if len(a) != 1 || a[0].Kind != AIAirborne || a[0].Clear || a[0].Angels != 3 { // the active is not clear yet
 			t.Fatalf("airborne: %+v", a)
 		}
+		eq(t, poll(c))
+		fly("COLT 1-2", 1.2, 400)
+		eq(t, poll(c), "clear Colt one two 2 false")
+		eq(t, poll(c))
 		fly("VENOM 1-1", 1.2, 400)
 		if a = c.PollAICalls(time.Now()); len(a) != 1 || a[0].Angels != 4 {
 			t.Fatalf("next departure: %+v", a)
@@ -203,6 +206,35 @@ func TestAICalls(t *testing.T) {
 			t.Fatalf("handoff: %+v", a)
 		}
 		eq(t, poll(c))
+	})
+	t.Run("flight of four: one airborne call, the last jet calls clear", func(t *testing.T) {
+		c := setup(t)
+		jets := []string{"DODGE 1-1", "DODGE 1-2", "DODGE 1-3", "DODGE 1-4"}
+		for _, cs := range jets {
+			taxiTo(c, cs, "A-6E", air, 0.5, 0)
+		}
+		poll(c)
+		for i, want := range []string{"airborne Dodge one one 4 false", "", "", "clear Dodge one four 4 false"} {
+			lon, lat := offsetNm(0, -2)
+			c.UpdateAnyPosition(jets[i], "A-6E", air, lon, lat, testFieldElevFt+400, 0, 0, 0)
+			if want == "" {
+				eq(t, poll(c))
+			} else {
+				eq(t, poll(c), want)
+			}
+		}
+		eq(t, poll(c))
+	})
+	t.Run("wingman still at the hold: not clear", func(t *testing.T) {
+		c := setup(t)
+		taxiTo(c, "HAMMER 3-1", "A-6E", air, 0.5, 0)
+		taxiTo(c, "HAMMER 3-2", "A-6E", air, 0.12, 0)
+		poll(c)
+		lon, lat := offsetNm(0, -1.5)
+		c.UpdateAnyPosition("HAMMER 3-1", "A-6E", air, lon, lat, testFieldElevFt+400, 0, 0, 0)
+		if a := c.PollAICalls(time.Now()); len(a) != 1 || a[0].Kind != AIAirborne || a[0].Clear {
+			t.Fatalf("airborne: %+v", a)
+		}
 	})
 	t.Run("behind other traffic", func(t *testing.T) {
 		c := setup(t)

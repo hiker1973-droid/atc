@@ -39,7 +39,7 @@ func TestAIStartupAndHandoffLines(t *testing.T) {
 // from a real pilot must get through; the AI's own line heard back must not.
 func TestPlayerNotTakenForAIPilot(t *testing.T) {
 	freshChatter(t)
-	for _, k := range []controller.AICallKind{controller.AIStartup, controller.AITaxi, controller.AIReady, controller.AIAirborne, controller.AIHandoff} {
+	for _, k := range []controller.AICallKind{controller.AIStartup, controller.AITaxi, controller.AIReady, controller.AIAirborne, controller.AIClear, controller.AIHandoff} {
 		for _, cs := range []string{"DODGE 1-1", "COLT 1-1", "HAWG 3-1", "SHELL 1-1"} {
 			resetOwnTX()
 			c := controller.AICall{Kind: k, Callsign: cs, Spoken: cs[:len(cs)-4] + " one one", Size: 2, Type: "F-15", Runway: "27", Clear: true, Heading: 60, Angels: 4, DistNm: 7}
@@ -133,6 +133,16 @@ func TestDepartureHeadingsInMissions(t *testing.T) {
 				t.Errorf("%s is a helicopter and got a heading", u)
 			}
 		}
+	}
+}
+
+func TestAIClearCall(t *testing.T) {
+	first, answer := aiCallLines(controller.AICall{Kind: controller.AIClear, Callsign: "DODGE 1-4", Spoken: "Dodge one four", Size: 4, Runway: "25"}, "Bodo Tower", testWx)
+	if first != "Bodo Tower, Dodge one four, airborne, clear active two five." || answer != "Dodge one four, Bodo Tower, roger." {
+		t.Errorf("%q / %q", first, answer)
+	}
+	if towerChatterVoice("DODGE 1-4").eleven.ID == towerChatterVoice("DODGE 1-1").eleven.ID {
+		t.Error("the wingman has his lead's voice")
 	}
 }
 
