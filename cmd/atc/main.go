@@ -2003,6 +2003,12 @@ func transcribeAndHandle(ctx context.Context, apiKey, ffmpegPath string, frames 
 		}
 	}
 	if req == nil {
+		word, num := srsCallsign(srsNames.name(origin))
+		if req = atcCtrl.UnaddressedTaxi(text, callsign, origin, strings.TrimSpace(word+" "+num)); req != nil {
+			log.Info().Str("text", text).Str("callsign", req.Callsign).Msg("taxi request with no tower name from a known radio - answered")
+		}
+	}
+	if req == nil {
 		// Logged so a call to another field on this frequency, or a field name
 		// Whisper mangled past matching, shows up instead of silence.
 		log.Info().Str("text", text).Str("tower", callsign).Msg("not addressed to this tower — ignored")

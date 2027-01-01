@@ -41,6 +41,7 @@ type AICall struct {
 	Spoken   string // "Hawg two one"
 	Size     int    // jets in the flight
 	Type     string // "A-10", or "" when unknown
+	Wake     string // AIReady: wake turbulence caution, "" for none
 	Follow   bool   // AIReady: other traffic is on the runway or ahead
 	Clear    bool   // AIAirborne: nobody of the flight is left on the runway
 	Runway   string
@@ -256,6 +257,7 @@ func (c *ATCController) PollAICalls(now time.Time) []AICall {
 			f.said[AITaxi] = true // too late to ask
 			if !blocked {
 				call.Follow = c.trafficAheadOfAI(name, lead, dep, far, elev, now)
+				call.Wake = c.wakeFor(lead.Callsign)
 				say(AIReady)
 			}
 		case now.Sub(lead.MovedAt) <= aiMovingFor:

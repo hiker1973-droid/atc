@@ -286,6 +286,7 @@ type ATCController struct {
 	// when a player got near, the last startup call, departures given angels
 	aiAudienceSince, aiStartupAt time.Time
 	aiAngels                     int
+	wake                         wakeMark // last heavy low by the field (wake.go); guarded by allPositionsMu
 	aiRoutes                     map[string]AIRoute // first legs in the loaded mission, by unit name; players by playerRoute. Guarded by allPositionsMu
 	playerRoute                  map[string]string // player -> key in aiRoutes; guarded by allPositionsMu
 
@@ -920,9 +921,9 @@ func (c *ATCController) landingClearance(req *ATCRequest, ac *state.AircraftStat
 	rwy := c.runwayFor(ac)
 	wheels := c.oweWheelsCheck(ac, req.Raw)
 	if req.Option != composer.OptionNone {
-		return c.composer.OptionClearance(req.Callsign, rwy, s.WindFromMag, s.WindKts, req.Option, wheels)
+		return c.withWake(req.Callsign, c.composer.OptionClearance(req.Callsign, rwy, s.WindFromMag, s.WindKts, req.Option, wheels))
 	}
-	return c.composer.ClearedToLand(req.Callsign, rwy, s.WindFromMag, s.WindKts, wheels)
+	return c.withWake(req.Callsign, c.composer.ClearedToLand(req.Callsign, rwy, s.WindFromMag, s.WindKts, wheels))
 }
 
 // handleTakeoffRequest applies conflict detection before issuing a takeoff clearance.
@@ -944,9 +945,9 @@ func (c *ATCController) handleTakeoffRequest(
 	// seconds" a minute after clearing it (Day 2026-10-16 21:52).
 	if ac.TakeoffCleared || ac.Phase == state.PhaseClearedTakeoff {
 		log.Info().Str("callsign", callsign).Msg("takeoff request from a jet already cleared — clearance repeated")
-		return c.composer.ClearedForTakeoff(
+		return c.withWake(callsign, c.composer.ClearedForTakeoff(
 			callsign, s.ActiveRunway, s.WindFromMag, s.WindKts, s.LandingQueueLen(), len(s.ActiveDepartures()),
-		)
+		))
 	}
 
 	// Check for inbounds within the hold-short radius.
@@ -1004,9 +1005,9 @@ func (c *ATCController) handleTakeoffRequest(
 		s.EnqueueDeparture(ac)
 		s.ClearForTakeoff(callsign)
 	}
-	return c.composer.ClearedForTakeoff(
+	return c.withWake(callsign, c.composer.ClearedForTakeoff(
 		callsign, s.ActiveRunway, s.WindFromMag, s.WindKts, trafficOnFinal, len(s.ActiveDepartures()),
-	)
+	))
 }
 
 // LineUpWaitRadiusNm — inbound within this distance: enter runway but wait, do not take off.
@@ -1195,10 +1196,10 @@ func (c *ATCController) scheduleAutoRelease(ctx context.Context, callsign string
 		return
 	}
 	trafficOnFinal := s.LandingQueueLen()
-	response := c.composer.ClearedForTakeoff(
+	response := c.withWake(callsign, c.composer.ClearedForTakeoff(
 		callsign, s.ActiveRunway, s.WindFromMag, s.WindKts,
 		trafficOnFinal, len(s.ActiveDepartures()),
-	)
+	))
 	log.Info().
 		Str("callsign", callsign).
 		Str("runway", s.ActiveRunway).
@@ -1360,14 +1361,14 @@ func (c *ATCController) checkConflicts(ctx context.Context) {
 				cleared := s.ClearForTakeoff(next.Callsign)
 				if cleared != nil {
 					trafficOnFinal := s.LandingQueueLen()
-					response := c.composer.ClearedForTakeoff(
+					response := c.withWake(next.Callsign, c.composer.ClearedForTakeoff(
 						next.Callsign,
 						s.ActiveRunway,
 						s.WindFromMag,
 						s.WindKts,
 						trafficOnFinal,
 						len(s.ActiveDepartures()),
-					)
+					))
 					log.Info().
 						Str("callsign", next.Callsign).
 						Str("runway", s.ActiveRunway).
@@ -2423,6 +2424,7 @@ func (c *ATCController) UpdateAnyPosition(callsign, unitName, objType string, lo
 	contact.VertSpeedFpm = vertSpeedFpm
 	contact.UpdatedAt = time.Now()
 	contact.noteGroundMovement(contact.UpdatedAt)
+	c.noteWake(contact)
 	c.lastFeedAt = contact.UpdatedAt
 	c.allPositionsMu.Unlock()
 	// Also update tracked state if this aircraft has checked in

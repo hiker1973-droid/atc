@@ -257,6 +257,28 @@ func (c *ATCComposer) ClearedForTakeoff(callsign, activeRunway string, windFromM
 	})
 }
 
+// SpokenWake is the wake turbulence caution behind a heavy of type typ.
+func SpokenWake(typ string) string {
+	if typ == "" {
+		return "caution wake turbulence, heavy ahead"
+	}
+	return "caution wake turbulence, heavy " + typ + " ahead"
+}
+
+// InsertCaution puts a caution early in a transmission to callsign, so that the
+// clearance stays the last thing heard.
+func (c *ATCComposer) InsertCaution(callsign, text, caution string) string {
+	if caution == "" {
+		return text
+	}
+	for _, head := range []string{callsign + ", " + c.towerCallsign + ", ", callsign + ", "} {
+		if rest, ok := strings.CutPrefix(text, head); ok {
+			return head + caution + ", " + rest
+		}
+	}
+	return text
+}
+
 // DepartureRelease confirms post-takeoff departure — 3 variations.
 // The angels arg is ignored; we randomize 3–6 per call so successive
 // departures don't all get assigned the same altitude. Range chosen

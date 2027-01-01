@@ -210,6 +210,9 @@ func aiCallLines(c controller.AICall, tower string, wx aiWeather) (first, answer
 		if c.Follow {
 			follow = "follow the departing traffic, "
 		}
+		if c.Wake != "" {
+			follow = c.Wake + ", "
+		}
 		if alt {
 			return first, fmt.Sprintf("%s, %s, %srunway %s, wind %s, cleared for departure, report airborne when clear.", c.Spoken, tower, follow, rwy, wx.wind)
 		}

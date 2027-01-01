@@ -81,6 +81,7 @@ func (c *ATCController) NewMission() {
 		ct.Gone = true
 	}
 	c.aiFlights = nil
+	c.wake = wakeMark{}
 	c.aiAudienceSince, c.aiStartupAt = time.Time{}, time.Time{}
 }
 
