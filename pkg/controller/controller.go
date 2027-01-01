@@ -785,6 +785,10 @@ func (c *ATCController) HandleRequest(ctx context.Context, req *ATCRequest) {
 
 	case RequestClearTraffic:
 		// Pilot called clear of traffic (CTAF departure) — issue departure release and remove from tracking.
+		if jet.cleared && c.departingOnGround(req) {
+			log.Info().Str("callsign", req.Callsign).Str("text", req.Raw).Msg("departing call from the ground - heading waits for the airborne call")
+			return
+		}
 		extra = c.departedWithoutClearance(jet)
 		c.watchDeparture(req.Callsign)
 		s.Remove(req.Callsign)
@@ -1569,7 +1573,12 @@ func ParseIntent(text string, towerCallsign string) *ATCRequest {
 	// "two" is not a distance and the wingmen's numbers trigger nothing.
 	req.FlightSize, req.Wingmen, lower = parseFlight(lower, req.Callsign)
 	req.Option = parseOption(lower)
+	// "departing runway 25, will report airborne" promises the call; it is not it.
+	var promised bool
+	lower, promised = stripAirbornePromise(lower)
 	switch {
+	case promised && !containsAny(lower, "airborne", "request", "ready", "holding", "hold short", "line up", "lining up", "mayday", "emergency", "abort", "say again"):
+		req.Type = RequestReadback
 	case containsAny(lower, "mayday", "pan pan", "pan-pan", "emergency") || isIFE(lower):
 		// Checked first: a mayday nearly always carries a position ("10 miles
 		// south", "turning base", "just airborne"), and any later case would

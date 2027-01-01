@@ -112,9 +112,10 @@ func (c *ATCController) playerDepartureHeading(callsign string) int {
 
 type aiFlight struct {
 	said     map[AICallKind]bool
-	onGround bool // seen on the field, so a later climb is a takeoff
-	flown    bool // has been airborne: taxiing now is taxiing in
-	departed bool // took off from here, seen doing it
+	onGround bool      // seen on the field, so a later climb is a takeoff
+	flown    bool      // has been airborne: taxiing now is taxiing in
+	departed bool      // took off from here, seen doing it
+	cleared  time.Time // its takeoff clearance, zero = none yet
 	size     int
 }
 
@@ -255,7 +256,8 @@ func (c *ATCController) PollAICalls(now time.Time) []AICall {
 		case onRunway:
 		case haversineNm(pt, dep) <= aiHoldNm:
 			f.said[AITaxi] = true // too late to ask
-			if !blocked {
+			if !blocked && !c.aiMustWait(name, lead, dep, elev, now) {
+				f.cleared = now
 				call.Follow = c.trafficAheadOfAI(name, lead, dep, far, elev, now)
 				call.Wake = c.wakeFor(lead.Callsign)
 				say(AIReady)
@@ -325,6 +327,10 @@ func (c *ATCController) AIReadyStillOK(callsign string) bool {
 	if ct == nil || ct.Gone {
 		return false
 	}
+	_, flight := spokenLineCallsign(callsign)
+	if c.aiMustWait(flight, ct, dep, float64(c.airfieldState.Airfield.ElevationFt), time.Now()) {
+		return false
+	}
 	along, off, _ := runwayFrame(dep, far, orb.Point{ct.Lon, ct.Lat})
 	return off > runwayHalfWidthNm || along < lineupNm
 }
@@ -342,6 +348,51 @@ func (c *ATCController) playerNeedsRunway() bool {
 	for _, ac := range s.ActiveDepartures() {
 		if ct := c.lookupContact(ac.Callsign); ct == nil || ct.AltFt-float64(s.Airfield.ElevationFt) <= onGroundAGLFt {
 			return true
+		}
+	}
+	return false
+}
+
+// aiMustWait: no clearance for this AI flight yet. Either a player is held at
+// the runway and this flight is not one he was told to wait for, or a flight
+// already cleared still has a jet that has not started its roll (Bodo
+// 2027-01-01: three flights held a clearance at once, one of them over Raider
+// 302 holding as number three). Caller holds c.mu and allPositionsMu.
+func (c *ATCController) aiMustWait(flight string, lead *TacviewContact, dep orb.Point, elev float64, now time.Time) bool {
+	leadDist := haversineNm(orb.Point{lead.Lon, lead.Lat}, dep)
+	waiting := func(ct *TacviewContact) (float64, bool) { // on the ground by the threshold, not rolling
+		d := haversineNm(orb.Point{ct.Lon, ct.Lat}, dep)
+		return d, !ct.Gone && ct.AltFt-elev <= onGroundAGLFt && d <= lineRadiusNm && now.Sub(ct.MovedAt) <= lineIdle
+	}
+	for _, ac := range c.airfieldState.GetDepartureQueueSnapshot() {
+		if !ac.HoldingShort || ac.TakeoffCleared {
+			continue
+		}
+		if ct := c.lookupContact(ac.Callsign); ct != nil {
+			// Nearer the threshold is ahead of him, as in departureLineAhead.
+			if d, ok := waiting(ct); ok && leadDist >= d-lineMarginNm {
+				return true
+			}
+		}
+	}
+	for key, ct := range c.allPositions {
+		_, other := spokenLineCallsign(key)
+		if other == "" || other == flight || c.players[key] {
+			continue
+		}
+		f := c.aiFlights[other]
+		if f == nil || f.cleared.IsZero() || now.Sub(f.cleared) > lineIdle {
+			continue
+		}
+		if _, ok := waiting(ct); ok {
+			rolling := false
+			if _, far, have := c.activeRunwayEnds(c.airfieldState); have {
+				along, off, _ := runwayFrame(dep, far, orb.Point{ct.Lon, ct.Lat})
+				rolling = off <= runwayHalfWidthNm && along > lineupNm
+			}
+			if !rolling {
+				return true
+			}
 		}
 	}
 	return false

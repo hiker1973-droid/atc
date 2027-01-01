@@ -46,9 +46,11 @@ var aiCallMaxAge = map[controller.AICallKind]time.Duration{
 	controller.AIHandoff:  40 * time.Second,
 }
 
-// aiCallRank: a jet at the hold is about to roll, a parked one can wait.
+// aiCallRank: a jet at the hold is about to roll and one just airborne needs its
+// heading, so those come first, the one nearest its time limit before the other.
+// A parked one can wait.
 var aiCallRank = map[controller.AICallKind]int{controller.AIReady: 0, controller.AIStartup: 2, controller.AITaxi: 1,
-	controller.AIAirborne: 1, controller.AIHandoff: 1}
+	controller.AIAirborne: 0, controller.AIHandoff: 1}
 
 // towerChatterVoices are American men; a flight keeps the same one.
 var towerChatterVoices = []string{elBrian, elEric, elRoger, elAdam, elHank}
@@ -211,7 +213,7 @@ func aiCallLines(c controller.AICall, tower string, wx aiWeather) (first, answer
 			follow = "follow the departing traffic, "
 		}
 		if c.Wake != "" {
-			follow = c.Wake + ", "
+			follow = c.Wake + ", " + follow
 		}
 		if alt {
 			return first, fmt.Sprintf("%s, %s, %srunway %s, wind %s, cleared for departure, report airborne when clear.", c.Spoken, tower, follow, rwy, wx.wind)
@@ -275,13 +277,19 @@ func aiCallFresh(c controller.AICall, now time.Time, ctrl *controller.ATCControl
 }
 
 // nextAICall drops stale calls and picks the next one: a jet at the hold first
-// (it is about to roll), then the oldest.
+// or one just airborne, then the oldest.
 func nextAICall(pending []controller.AICall, now time.Time, ctrl *controller.ATCController) (next *controller.AICall, rest []controller.AICall) {
 	pick := -1
 	for _, c := range pending {
 		if aiCallFresh(c, now, ctrl) {
 			rest = append(rest, c)
-			if pick < 0 || aiCallRank[c.Kind] < aiCallRank[rest[pick].Kind] {
+			if pick < 0 {
+				pick = 0
+				continue
+			}
+			p := rest[pick]
+			r, pr := aiCallRank[c.Kind], aiCallRank[p.Kind]
+			if r < pr || r == 0 && pr == 0 && c.At.Add(aiCallMaxAge[c.Kind]).Before(p.At.Add(aiCallMaxAge[p.Kind])) {
 				pick = len(rest) - 1
 			}
 		}

@@ -261,11 +261,33 @@ func TestNextAICall(t *testing.T) {
 		mk(controller.AITaxi, "HAWG 2-1", 10*time.Second),
 		mk(controller.AIAirborne, "COLT 1-1", 5*time.Second),
 	}, now, ctrl)
-	if next == nil || next.Callsign != "HAWG 2-1" || len(rest) != 1 || rest[0].Callsign != "COLT 1-1" {
+	// The heading goes first: the jet is flying away, the taxi call can wait.
+	if next == nil || next.Callsign != "COLT 1-1" || len(rest) != 1 || rest[0].Callsign != "HAWG 2-1" {
 		t.Fatalf("got %+v, rest %+v", next, rest)
+	}
+	// Two just airborne: the one running out of time first.
+	if next, _ := nextAICall([]controller.AICall{mk(controller.AIAirborne, "COLT 1-1", 5*time.Second),
+		mk(controller.AIAirborne, "HAWG 2-1", 40*time.Second)}, now, ctrl); next == nil || next.Callsign != "HAWG 2-1" {
+		t.Fatalf("got %+v", next)
 	}
 	// Tacview has no such jet: a takeoff call is never made for it.
 	if next, _ := nextAICall([]controller.AICall{mk(controller.AIReady, "HAWG 2-1", 0)}, now, ctrl); next != nil {
 		t.Fatalf("ready call for a jet that is gone: %+v", next)
+	}
+}
+
+// Both cautions are said; the wake one used to replace the traffic one.
+func TestAIWakeAndTraffic(t *testing.T) {
+	for _, cs := range []string{"HAWG 3-1", "COLT 1-1"} {
+		c := controller.AICall{Kind: controller.AIReady, Callsign: cs, Spoken: "Hawg three one", Size: 2, Runway: "25", Follow: true,
+			Wake: "caution wake turbulence, heavy KC-135 ahead"}
+		_, answer := aiCallLines(c, "Bodo Tower", testWx)
+		if !strings.Contains(answer, "Bodo Tower, caution wake turbulence, heavy KC-135 ahead, follow the departing traffic, ") {
+			t.Errorf("%q", answer)
+		}
+		c.Follow = false
+		if _, answer = aiCallLines(c, "Bodo Tower", testWx); strings.Contains(answer, "follow") || !strings.Contains(answer, "ahead, ") {
+			t.Errorf("%q", answer)
+		}
 	}
 }
