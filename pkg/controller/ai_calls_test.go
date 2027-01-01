@@ -211,12 +211,12 @@ func TestAICalls(t *testing.T) {
 		c := setup(t)
 		jets := []string{"DODGE 1-1", "DODGE 1-2", "DODGE 1-3", "DODGE 1-4"}
 		for _, cs := range jets {
-			taxiTo(c, cs, "A-6E", air, 0.5, 0)
+			taxiTo(c, cs, "A6E", air, 0.5, 0)
 		}
 		poll(c)
 		for i, want := range []string{"airborne Dodge one one 4 false", "", "", "clear Dodge one four 4 false"} {
 			lon, lat := offsetNm(0, -2)
-			c.UpdateAnyPosition(jets[i], "A-6E", air, lon, lat, testFieldElevFt+400, 0, 0, 0)
+			c.UpdateAnyPosition(jets[i], "A6E", air, lon, lat, testFieldElevFt+400, 0, 0, 0)
 			if want == "" {
 				eq(t, poll(c))
 			} else {
@@ -227,11 +227,14 @@ func TestAICalls(t *testing.T) {
 	})
 	t.Run("wingman still at the hold: not clear", func(t *testing.T) {
 		c := setup(t)
-		taxiTo(c, "HAMMER 3-1", "A-6E", air, 0.5, 0)
-		taxiTo(c, "HAMMER 3-2", "A-6E", air, 0.12, 0)
-		poll(c)
+		taxiTo(c, "HAMMER 3-1", "A6E", air, 0.5, 0)
+		taxiTo(c, "HAMMER 3-2", "A6E", air, 0.12, 0)
+		// DCS calls it A6E; the tower says A-6.
+		if a := c.PollAICalls(time.Now()); len(a) != 1 || a[0].Type != "A-6" {
+			t.Fatalf("taxi: %+v", a)
+		}
 		lon, lat := offsetNm(0, -1.5)
-		c.UpdateAnyPosition("HAMMER 3-1", "A-6E", air, lon, lat, testFieldElevFt+400, 0, 0, 0)
+		c.UpdateAnyPosition("HAMMER 3-1", "A6E", air, lon, lat, testFieldElevFt+400, 0, 0, 0)
 		if a := c.PollAICalls(time.Now()); len(a) != 1 || a[0].Kind != AIAirborne || a[0].Clear {
 			t.Fatalf("airborne: %+v", a)
 		}

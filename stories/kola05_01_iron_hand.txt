@@ -3,7 +3,7 @@
 # explained at the top of old/germany_01_iron_hand.txt.
 #
 # RAIDER 3 and RAIDER 4 are AI Hornets; the players are RAIDER 1 only.
-# Home is Bodo. For v1.7: two targets (one SA-11 radar, one SA-15) and
+# Home is Bodo. For v1.7 and v1.8: two targets (one SA-11 radar, one SA-15) and
 # Fulcrums only. Older ones have four and no HAWG 5, so it stays silent there.
 title: Iron Hand 2005
 theatre: kola

@@ -105,8 +105,8 @@ func TestDepartureHeadingsInMissions(t *testing.T) {
 		lat float64
 		lon float64
 	}{
-		{"Germany/Missions/Cold War VFR Pack/vSFG7_GER05_01_IRON_HAND_v1.6_DAY.miz", airfield.ETAR, 49.4369, 7.57},
-		{"KOLA/Iron Hand 2005 Kola/vSFG7_KOLA05_01_IRON_HAND_v1.7_DAY.miz", airfield.ENBO, 67.2692, 14.3653},
+		{"Germany/Missions/Cold War VFR Pack/vSFG7_GER05_01_IRON_HAND_v1.7_DAY.miz", airfield.ETAR, 49.4369, 7.57},
+		{"KOLA/Iron Hand 2005 Kola/vSFG7_KOLA05_01_IRON_HAND_v1.8_DAY.miz", airfield.ENBO, 67.2692, 14.3653},
 	} {
 		d, err := miz.ReadDepartures(filepath.Join(dir, f.miz))
 		if os.IsNotExist(err) {
