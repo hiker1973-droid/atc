@@ -100,6 +100,7 @@ const (
 	fieldNm   = 3.0
 	farNm     = 60.0
 	firedNm   = 0.15 // a missile's first position, from the jet that fired it
+	fakedNm   = 48.0 // this close to home the Ramstein mission has flown a bomber's missile for it
 	turnedNm  = 3.0
 	leftNm    = 100.0 // gone this far out on the way home: not shot down
 )
@@ -123,6 +124,9 @@ func (d *Feed) Line(line string) {
 			if o.watched && d.byName[o.name] == o {
 				delete(d.byName, o.name)
 				d.f.Gone[o.name] = d.f.Now
+				if _, shot := d.f.Fired[o.name]; !shot && o.nearNm > 0 && o.nearNm < fakedNm {
+					d.f.Fired[o.name] = d.f.Now
+				}
 				if o.away() && o.homeNm > leftNm {
 					d.f.Left[o.name] = true
 				}

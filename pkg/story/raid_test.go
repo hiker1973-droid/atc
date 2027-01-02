@@ -274,3 +274,26 @@ func TestSpokenNumber(t *testing.T) {
 		}
 	}
 }
+
+// Shot down after the mission flew its missile for it, before it turned away:
+// "not one missile got away" would be false.
+func TestRaidFakedLaunchThenKilled(t *testing.T) {
+	r := newRaid(t, "command")
+	r.fly(700)
+	r.come(1)
+	r.fly(200)
+	r.come(2)
+	r.fly(980) // the first pair is inside 48 nm
+	r.said = nil
+	r.down("BLACKJACK 1-1", "BLACKJACK 1-2", "BLACKJACK 2-1", "BLACKJACK 2-2")
+	r.fly(40)
+	r.want("15")
+	r = newRaid(t, "radar")
+	r.fly(700)
+	r.come(1)
+	r.fly(1180)
+	r.said = nil
+	r.down("BLACKJACK 1-1", "BLACKJACK 1-2")
+	r.fly(100)
+	r.want("") // no late "vampire" for a missile nobody saw
+}

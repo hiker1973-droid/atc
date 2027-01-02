@@ -377,7 +377,11 @@ func (e *Engine) dueAt(l *Line) (float64, bool) {
 	case "fires":
 		best, ok := 0.0, false
 		for _, u := range e.S.sets[t.arg] {
-			if at, shot := f.Fired[u]; shot && (!ok || at < best) {
+			at, shot := f.Fired[u]
+			if gone, isGone := f.Gone[u]; isGone && gone == at {
+				continue // no missile was seen, only counted when the jet went down
+			}
+			if shot && (!ok || at < best) {
 				best, ok = at, true
 			}
 		}
