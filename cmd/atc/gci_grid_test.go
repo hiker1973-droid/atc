@@ -17,7 +17,8 @@ import (
 )
 
 // testdata/map_grid.txt: longitude, latitude and DCS's own map east and north
-// for the same object, from Tacview recordings of our missions.
+// for the same object, from Tacview recordings of our missions
+// (Syria and Iraq: from the beacons.lua of the map itself).
 func TestMapGridMatchesDCS(t *testing.T) {
 	b, err := os.ReadFile("testdata/map_grid.txt")
 	if err != nil {
@@ -33,7 +34,7 @@ func TestMapGridMatchesDCS(t *testing.T) {
 		}
 		byMap[m] = append(byMap[m], p)
 	}
-	if len(byMap) != 3 {
+	if len(byMap) != 6 {
 		t.Fatalf("%d maps", len(byMap))
 	}
 	for m, ps := range byMap {
@@ -165,5 +166,23 @@ func TestCommandBearingsOnTheGrid(t *testing.T) {
 	t.Logf("Command says %03.0f for the raid, Darkstar 081", got)
 	if math.Abs(got-81) > 2.5 {
 		t.Errorf("Command puts the raid at %.1f, Darkstar at 081", got)
+	}
+}
+
+// A tower or Marshal start file has no --map: the field says which map it is.
+func TestMapOfField(t *testing.T) {
+	for icao, want := range map[string]string{"OMDM": "pg", "UGSB": "caucasus", "ETAR": "germany", "ORBI": "iraq",
+		"LCRA": "syria", "ENBO": "kola", "ENAN": "kola-foothold", "EFRO": "kola"} {
+		af := airfield.ByICAO(icao)
+		if af == nil {
+			t.Fatalf("no %s", icao)
+		}
+		m := mapOfField(af)
+		if m != want && !(mapGrid(m) != nil && mapGrid(m).ToProjected(af.Center) == mapGrid(want).ToProjected(af.Center)) {
+			t.Errorf("%s is on %q, want %q", icao, m, want)
+		}
+	}
+	if m := mapOfField(&airfield.Airfield{ICAO: "XXXX"}); m != "" {
+		t.Errorf("unknown field on %q", m)
 	}
 }

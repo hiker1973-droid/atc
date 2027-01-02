@@ -272,8 +272,8 @@ var needlesRe = regexp.MustCompile(`(?i)\bneedles?\b`)
 // bolterCallRe is a jet reporting its own bolter or wave-off.
 var bolterCallRe = regexp.MustCompile(`\b(?:bolter|wave[\s-]?off|waved off|waving off)\b`)
 
-// case3AsternTrue is the true bearing of final from the ship, from its BRC
-// (true): final bearing is BRC less the angled-deck offset, and final lies
+// case3AsternTrue is the map-grid bearing of final from the ship, from its BRC
+// (map grid, as LookupCallerRelativeToCarrier gives): final bearing is BRC less the angled-deck offset, and final lies
 // the other way. -1 when the BRC is unknown.
 func case3AsternTrue(brcTrue float64) int {
 	if brcTrue < 0 {

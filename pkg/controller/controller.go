@@ -191,6 +191,9 @@ const intentMissBufferSize = 50
 type ATCController struct {
 	mu sync.Mutex
 
+	// mapGrid: see SetMapGrid. nil = true north.
+	mapGrid func(a, b orb.Point) float64
+
 	// rotationHeldLogged: the jet a held runway change was last logged for,
 	// so the hold logs once (RotateRunwayIfDue ticks every minute).
 	rotationHeldLogged string
@@ -833,7 +836,7 @@ func (c *ATCController) HandleRequest(ctx context.Context, req *ATCRequest) {
 		fieldCenter := s.Airfield.Center
 		aircraftPt := orb.Point{lon, lat}
 		distNm := int(math.Round(haversineNm(aircraftPt, fieldCenter)))
-		bearingDeg := int(math.Round(bearingDegFromTo(fieldCenter, aircraftPt)))
+		bearingDeg := int(math.Round(c.ToMagnetic(c.mapBearing(fieldCenter, aircraftPt))))
 		bearingDeg = ((bearingDeg % 360) + 360) % 360
 		angels := int(math.Round(altFt / 1000.0))
 		if angels < 0 {
@@ -2748,7 +2751,21 @@ func (c *ATCController) MagVar() float64 {
 	return c.airfieldState.Airfield.MagVar
 }
 
-// ToMagnetic converts a true bearing to magnetic with the role airfield's
+// SetMapGrid gives the controller DCS's own flat map: grid is the bearing from a
+// to b on it. Call it before the controller is used.
+func (c *ATCController) SetMapGrid(grid func(a, b orb.Point) float64) { c.mapGrid = grid }
+
+// mapBearing is the bearing from a to b off the map grid, which is what DCS
+// headings and the jet's own bearings use: up to 10 degrees from true north on
+// Kola and Germany. ToMagnetic makes it what the pilot reads.
+func (c *ATCController) mapBearing(a, b orb.Point) float64 {
+	if c.mapGrid == nil {
+		return bearingDegFromTo(a, b)
+	}
+	return c.mapGrid(a, b)
+}
+
+// ToMagnetic converts a map-grid (or true) bearing to magnetic with the role airfield's
 // variation, normalised to [0, 360). Tacview headings and computed bearings are
 // true, but pilots fly BRC, final bearing and radials magnetic — speaking the
 // true value put the 2026-09-14 Syria BRC 5° off. A negative input is the
@@ -2776,7 +2793,7 @@ func (c *ATCController) GetCarrierPosition() (lon, lat float64, found bool) {
 }
 
 // LookupCallerRelativeToCarrier returns the caller's angels (alt/1000), range
-// to mother in nm, and true bearing FROM the carrier TO the caller. Used by
+// to mother in nm, and map-grid bearing (mapBearing) FROM the carrier TO the caller. Used by
 // Marshal to give a radar readback alongside stack assignment. Returns
 // found=false if either Tacview contact or carrier position is unavailable.
 func (c *ATCController) LookupCallerRelativeToCarrier(callsign string) (angels, distNm, bearingDeg int, found bool) {
@@ -2797,13 +2814,13 @@ func (c *ATCController) LookupCallerRelativeToCarrier(callsign string) (angels, 
 		angels = 0
 	}
 	distNm = int(math.Round(haversineNm(callerPt, carrierPt)))
-	b := bearingDegFromTo(carrierPt, callerPt)
+	b := c.mapBearing(carrierPt, callerPt)
 	bearingDeg = ((int(math.Round(b)) % 360) + 360) % 360
 	return angels, distNm, bearingDeg, true
 }
 
 // CallerCarrierFix is LookupCallerRelativeToCarrier without the rounding, for the Marshal stack track: altitude in
-// feet, range in nautical miles and true bearing from the carrier. found is false when the caller or carrier is not
+// feet, range in nautical miles and map-grid bearing from the carrier. found is false when the caller or carrier is not
 // on the scope (no Tacview position in the last 30 s).
 func (c *ATCController) CallerCarrierFix(callsign string) (altFt, distNm, bearingDeg float64, found bool) {
 	c.allPositionsMu.RLock()
@@ -2818,7 +2835,7 @@ func (c *ATCController) CallerCarrierFix(callsign string) (altFt, distNm, bearin
 	}
 	carrierPt := orb.Point{carrier.Lon, carrier.Lat}
 	callerPt := orb.Point{contact.Lon, contact.Lat}
-	b := math.Mod(bearingDegFromTo(carrierPt, callerPt)+360, 360)
+	b := math.Mod(c.mapBearing(carrierPt, callerPt)+360, 360)
 	return contact.AltFt, haversineNm(callerPt, carrierPt), b, true
 }
 

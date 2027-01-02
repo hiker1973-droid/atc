@@ -5,6 +5,7 @@ import (
 
 	"github.com/paulmach/orb"
 
+	"github.com/vsfg7/atc/pkg/airfield"
 	"github.com/vsfg7/atc/pkg/gci/encyclopedia/terrains"
 	"github.com/vsfg7/atc/pkg/gci/spatial"
 	"github.com/vsfg7/atc/pkg/gci/spatial/projections"
@@ -35,6 +36,20 @@ func mapGrid(name string) projections.Projection {
 		}
 	}
 	return nil
+}
+
+// mapOfField is the --map name a field belongs to, "" when it is in none. The
+// tower, Marshal, Deckboss and Paddles start files give --airfield and no
+// --map, which then reads "pg" everywhere.
+func mapOfField(af *airfield.Airfield) string {
+	for _, m := range []string{"pg", "caucasus", "germany", "iraq", "syria", "kola", "kola-foothold"} {
+		for _, f := range airfield.FieldsForMap(m) {
+			if f.ICAO == af.ICAO {
+				return m
+			}
+		}
+	}
+	return ""
 }
 
 // gridBearing is the map-grid bearing from a to b, or brgTrue on an unknown map.

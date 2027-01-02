@@ -617,6 +617,12 @@ func run(cmd *cobra.Command, args []string) error {
 
 	// ── ATC controller ────────────────────────────────────────────────────────
 	atcCtrl := controller.NewATCController(callsign, af)
+	if m := mapOfField(af); m != "" {
+		atcCtrl.SetMapGrid(func(a, b orb.Point) float64 { return gridBearing(m, a, b, 0) })
+		log.Info().Str("map", m).Str("airfield", af.ICAO).Msg("bearings are off the map grid")
+	} else {
+		log.Warn().Str("airfield", af.ICAO).Msg("field is on no known map - bearings are off true north")
+	}
 	if mode == "marshal-only" || mode == "lso-only" || mode == "deckboss" {
 		atcCtrl.SetSunAtCarrier(true) // day/night at the ship, not the home field
 	}

@@ -92,7 +92,7 @@ func (c *ATCController) SetPlayerRoute(callsign, key string) {
 
 // headingTo is magnetic, 10 to 360, to the nearest 10.
 func (c *ATCController) headingTo(from, to orb.Point) int {
-	return (int(math.Round(c.ToMagnetic(bearingDegFromTo(from, to))/10))+35)%36*10 + 10
+	return (int(math.Round(c.ToMagnetic(c.mapBearing(from, to))/10))+35)%36*10 + 10
 }
 
 // playerDepartureHeading is toward the first leg of the player's own route, 0
