@@ -1,7 +1,8 @@
 @echo off
-:: vSFG-7 -- FOOTHOLD KOLA region launcher (operator 2026-11-14). NOT wired into the launcher dashboard: run this by hand.
+:: vSFG-7 -- FOOTHOLD KOLA region launcher (operator 2026-11-14). The launcher runs it for Kola
+:: (button and Update) while a Foothold mission is loaded: regionBat in cmd/launcher/main.go.
 :: ATIS (5 fields) -> Towers (Andoya, Bodo, Bardufoss, Banak, Rovaniemi) -> Command -> Marshal (306.300) -> Deckboss (128.600)
-:: -> Paddles (128.300) -> GCI Darkstar (264.000). The carrier roles and the GCI are the White Night Kola scripts, unchanged:
+:: -> Paddles (128.300) -> GCI Darkstar (264.000) -> Guard (243.000). The carrier roles and the GCI are the White Night Kola scripts, unchanged:
 :: the Foothold Kola cards print the same frequencies. The AI E-3As in the mission sit on 276/277 as the GCI's radar.
 :: Does NOT start the launcher. Set SKYEYE_MIZ to the Foothold Kola mission .miz (or install the mission-watch hook, see
 :: cmd/atc/mizwatch.go) before running, or ATIS/tower weather will not follow the weather rotation.
@@ -20,4 +21,6 @@ echo [vSFG-7] Launching Paddles (128.300)...
 call "%~dp0start_lso_kola.bat"
 echo [vSFG-7] Launching GCI Darkstar (264.000)...
 call "%~dp0start_gci_kola.bat"
+echo [vSFG-7] Launching Guard (243.000)...
+call "%~dp0start_guard_kola.bat"
 echo [vSFG-7] Foothold Kola region launched.

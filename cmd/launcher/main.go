@@ -1214,15 +1214,24 @@ func handleRigLog(w http.ResponseWriter, r *http.Request) {
 
 // ── Role actions ──────────────────────────────────────────────────────────────
 
+// findRole: a tower in both Kola sets is the one in the set in use (regionBat).
 func findRole(name string) *Role {
 	rolesMu.Lock()
 	defer rolesMu.Unlock()
+	var first *Role
 	for i := range roles {
-		if roles[i].Name == name {
+		if roles[i].Name != name {
+			continue
+		}
+		if first == nil {
+			first = &roles[i]
+		}
+		if body, err := os.ReadFile(filepath.Join(rootDir, regionBat(roles[i].Region))); err == nil && roles[i].Bat != "" &&
+			strings.Contains(strings.ToLower(string(body)), strings.ToLower(roles[i].Bat)) {
 			return &roles[i]
 		}
 	}
-	return nil
+	return first
 }
 
 // startRole shells out to `cmd /c start "" <bat>` so the bat opens in a new
@@ -1273,13 +1282,38 @@ var regionBats = map[string]string{
 	"kola":     "start_region_kola.bat",
 }
 
+// regionBat is the bat that starts a theatre now: Kola has two sets, and a
+// loaded Foothold mission takes the Foothold one. Until 2027-01-01 that one had
+// to be run by hand, so the Kola button and every Update put the Foothold
+// server on the training towers, tankers and JTACs.
+func regionBat(region string) string {
+	if region == "kola" && strings.Contains(strings.ToLower(loadedMissionName()), "foothold") {
+		return "start_region_kola_foothold.bat"
+	}
+	return regionBats[region]
+}
+
+// loadedMissionName is the file name of the mission the DCS hook last reported.
+func loadedMissionName() string {
+	watch := *flagMizWatch
+	if watch == "" {
+		watch = filepath.Join(rootDir, "current_mission.txt")
+	}
+	b, err := os.ReadFile(watch)
+	if err != nil {
+		return ""
+	}
+	p := strings.TrimSpace(string(b))
+	return p[strings.LastIndexAny(p, `/\`)+1:]
+}
+
 // startRegion runs a theatre's region bat, spawning all of its role windows in
 // one shot (same `cmd /c start "" <bat>` mechanism as startRole).
 func startRegion(region string) error {
-	bat, ok := regionBats[region]
-	if !ok {
+	if _, ok := regionBats[region]; !ok {
 		return fmt.Errorf("unknown region: %s", region)
 	}
+	bat := regionBat(region)
 	full := filepath.Join(rootDir, bat)
 	if _, err := os.Stat(full); err != nil {
 		return fmt.Errorf("region bat missing: %s", bat)
@@ -1463,7 +1497,7 @@ func runningRoles(names []string) []string {
 // whose own bat it calls (the on-demand RED card is in the region but not in
 // its bat).
 func regionStartRoles(region string) []string {
-	body, err := os.ReadFile(filepath.Join(rootDir, regionBats[region]))
+	body, err := os.ReadFile(filepath.Join(rootDir, regionBat(region)))
 	if err != nil {
 		return nil
 	}
