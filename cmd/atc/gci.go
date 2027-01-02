@@ -24,6 +24,7 @@ import (
 	"github.com/vsfg7/atc/pkg/gci/parser"
 	"github.com/vsfg7/atc/pkg/gci/radar"
 	"github.com/vsfg7/atc/pkg/gci/sim"
+	"github.com/vsfg7/atc/pkg/gci/spatial"
 	"github.com/vsfg7/atc/pkg/gci/srsinfo"
 	"github.com/vsfg7/atc/pkg/gci/telemetry"
 	"github.com/vsfg7/atc/pkg/gci/traces"
@@ -273,6 +274,9 @@ func runGCI(ctx context.Context, apiKey string) {
 	log.Info().Str("callsign", cs).Float64("freq", flagGCIFreq).Str("tacview", flagTacviewAddr).
 		Dur("autoPicture", flagGCIPictureInterval).Bool("threats", flagGCIThreats).Msg("GCI starting")
 
+	if spatial.Default = mapGrid(flagMap); spatial.Default == nil {
+		log.Warn().Str("map", flagMap).Msg("GCI: no map grid for this map - bearings are true north")
+	}
 	starts, updates, fades := make(chan sim.Started), make(chan sim.Updated), make(chan sim.Faded)
 	tel := telemetry.NewRealTimeClient(flagTacviewAddr, cs, flagGCITacviewPassword, 10*time.Second, 2*time.Second)
 	gciSRSBook = srsinfo.NewBook(cs, flagGCIFreq*1e6)

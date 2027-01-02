@@ -10,6 +10,9 @@ type options struct {
 // Option configures spatial calculations.
 type Option func(*options)
 
+// Default is the map every calculation uses unless told otherwise. vsfg7.
+var Default projections.Projection
+
 // WithProjection uses the given projection for calculations. When a projection
 // is provided, distance and bearing calculations use planar geometry on the
 // projected coordinate system instead of spherical geometry.
@@ -18,13 +21,15 @@ type Option func(*options)
 // Transverse Mercator projections internally.
 func WithProjection(p projections.Projection) Option {
 	return func(o *options) {
-		o.projection = p
+		if p != nil { // vsfg7: keep Default
+			o.projection = p
+		}
 	}
 }
 
 // applyOptions applies all options to a new options struct.
 func applyOptions(opts []Option) options {
-	var o options
+	o := options{projection: Default} // vsfg7
 	for _, opt := range opts {
 		opt(&o)
 	}

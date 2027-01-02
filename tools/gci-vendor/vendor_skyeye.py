@@ -171,6 +171,47 @@ func (c *Controller) broadcastPicture(ctx context.Context, logger *zerolog.Logge
 		}
 	}
 }"""),
+    # DCS's bearings are off its map grid, not true north: 9 degrees apart in
+    # Germany, 6 in the Caucasus, and the jet shows the grid (operator
+    # 2027-01-01). atc.exe names the map (cmd/atc/gci_grid.go) and every bearing
+    # uses it, the calls SkyEye leaves on true north included (vectors, tankers,
+    # track directions, alpha check). SkyEye's own guess from the bullseye takes
+    # Fulda for the Channel map. nil = SkyEye as is.
+    ("spatial/options.go",
+     """// WithProjection uses the given projection for calculations.""",
+     """// Default is the map every calculation uses unless told otherwise. vsfg7.
+var Default projections.Projection
+
+// WithProjection uses the given projection for calculations.""",),
+    ("spatial/options.go",
+     """	return func(o *options) {
+		o.projection = p
+	}""",
+     """	return func(o *options) {
+		if p != nil { // vsfg7: keep Default
+			o.projection = p
+		}
+	}"""),
+    ("spatial/options.go",
+     """	var o options
+""",
+     """	o := options{projection: Default} // vsfg7
+"""),
+    # The sector search (SPIKED) drew its cone along the magnetic bearing as if
+    # it were true.
+    ("radar/nearest.go",
+     """			geo.PointAtBearingAndDistance(
+				origin,
+				(bearing.Value()+a).Degrees(),
+				length.Meters(),
+			),""",
+     """			spatial.PointAtBearingAndDistance( // vsfg7
+				origin,
+				bearings.NewTrueBearing(bearing.True(declination).Value()+a),
+				length,
+			),"""),
+    ("radar/nearest.go", """	"github.com/paulmach/orb/geo"
+""", ""),
 ]
 
 

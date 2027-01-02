@@ -12,7 +12,6 @@ import (
 	"github.com/vsfg7/atc/pkg/gci/trackfiles"
 	"github.com/martinlindhe/unit"
 	"github.com/paulmach/orb"
-	"github.com/paulmach/orb/geo"
 	"github.com/paulmach/orb/planar"
 	"github.com/rs/zerolog/log"
 )
@@ -130,10 +129,10 @@ func (r *Radar) FindNearestGroupInSector(origin orb.Point, minAltitude, maxAltit
 	for a := arc / 2; a > -arc/2; a -= arc / 10 {
 		ring = append(
 			ring,
-			geo.PointAtBearingAndDistance(
+			spatial.PointAtBearingAndDistance( // vsfg7
 				origin,
-				(bearing.Value()+a).Degrees(),
-				length.Meters(),
+				bearings.NewTrueBearing(bearing.True(declination).Value()+a),
+				length,
 			),
 		)
 	}

@@ -93,7 +93,7 @@ func divertReply(who, station string, pos orb.Point, havePos bool, fields []*air
 		return head + " No friendly field available, say intentions."
 	}
 	resp := fmt.Sprintf("%s Nearest field %s, bearing %s, %d miles, elevation %d.", head, fld.Name,
-		spokenBearing(toMagnetic(brg, fld.MagVar)), int(nm+0.5), fld.ElevationFt)
+		spokenBearing(toMagnetic(gridBearing(flagMap, pos, fld.Center, brg), fld.MagVar)), int(nm+0.5), fld.ElevationFt)
 	if fld.TowerFreqMHz > 0 {
 		resp += fmt.Sprintf(" %s tower %s, declare your emergency.", fld.Name, spokenFreq1(fld.TowerFreqMHz))
 	}
