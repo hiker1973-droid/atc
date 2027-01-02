@@ -156,7 +156,7 @@ func pickTarget(contacts []tacviewContact, from orb.Point, bearingMag, magvar fl
 			continue
 		}
 		if bearingMag >= 0 {
-			diff := math.Abs(math.Mod(toMagnetic(initialBearing(from, c.Pos), magvar)-bearingMag+540, 360) - 180)
+			diff := math.Abs(math.Mod(jetBearing(from, c.Pos, magvar)-bearingMag+540, 360) - 180)
 			if diff > 25 {
 				continue
 			}

@@ -341,8 +341,8 @@ func (r *rangeAreaBoard) brief(i int, key, callsign string, say func(string, ...
 	}
 	if pic != nil {
 		if pos, _, ok := pic.Contact(callsign); ok {
-			brg, nm := bearingRangeFromRef(pos, a.Pos[0], a.Pos[1])
-			parts = append(parts, fmt.Sprintf("%s bears %s for %d.", a.Word, spokenBearing(toMagnetic(brg, magVar(pos))), int(nm+0.5)))
+			_, nm := bearingRangeFromRef(pos, a.Pos[0], a.Pos[1])
+			parts = append(parts, fmt.Sprintf("%s bears %s for %d.", a.Word, spokenBearing(jetBearing(pos, a.Pos, magVar(pos))), int(nm+0.5)))
 		}
 	}
 	// Who else is there, so flights deconflict before they run in.

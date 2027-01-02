@@ -16,7 +16,7 @@ import (
 // nearest tanker. Kept apart from commandResponse, which is pure text.
 
 // magVarFn returns magnetic variation in degrees (east positive) at a point.
-// Bearings on the radio are magnetic; Tacview positions give true.
+// Bearings on the radio are magnetic; jetBearing takes it off the map grid.
 type magVarFn func(orb.Point) float64
 
 // nearestFieldMagVar uses the closest airfield on the current map as the local
@@ -273,9 +273,9 @@ func commandBrevityResponse(text, callsign, channelName string, store *tacviewPo
 		if store != nil {
 			if pos, ok := store.Get(callsign); ok {
 				if tk, ok := store.NearestTanker(pos, store.Info(callsign).Coalition); ok {
-					brg, nm := bearingRangeFromRef(pos, tk.pos[0], tk.pos[1])
+					_, nm := bearingRangeFromRef(pos, tk.pos[0], tk.pos[1])
 					tanker = fmt.Sprintf(" Nearest tanker %s bears %s for %d, angels %d.", tk.callsign,
-						spokenBearing(toMagnetic(brg, magVar(pos))), int(nm+0.5), int(tk.info.AltFt/1000+0.5))
+						spokenBearing(jetBearing(pos, tk.pos, magVar(pos))), int(nm+0.5), int(tk.info.AltFt/1000+0.5))
 				}
 			}
 		}
@@ -310,10 +310,10 @@ func commandPositionResponse(text, callsign, channelName string, store *tacviewP
 		if !ok {
 			return fmt.Sprintf("%s, %s, negative tanker on scope.", callsign, channelName)
 		}
-		brg, nm := bearingRangeFromRef(pos, tk.pos[0], tk.pos[1])
+		_, nm := bearingRangeFromRef(pos, tk.pos[0], tk.pos[1])
 		reply := fmt.Sprintf("%s, %s, %s bears %s for %d, angels %d.",
 			callsign, channelName, tk.callsign,
-			spokenBearing(toMagnetic(brg, magVar(pos))), int(nm+0.5), int(tk.info.AltFt/1000+0.5))
+			spokenBearing(jetBearing(pos, tk.pos, magVar(pos))), int(nm+0.5), int(tk.info.AltFt/1000+0.5))
 		// The tanker with a SkyEye net (tanker.go) takes his check-in.
 		for _, cfg := range tankerConfigs() {
 			if strings.EqualFold(tk.callsign, cfg.Tacview) {
@@ -330,16 +330,16 @@ func commandPositionResponse(text, callsign, channelName string, store *tacviewP
 		if !ok {
 			return fmt.Sprintf("%s, %s, radar contact, angels %d.", callsign, channelName, angels)
 		}
-		brg, nm := bearingRangeFromRef(bull, pos[0], pos[1])
+		_, nm := bearingRangeFromRef(bull, pos[0], pos[1])
 		return fmt.Sprintf("%s, %s, radar contact, bullseye %s for %d, angels %d.",
-			callsign, channelName, spokenBearing(toMagnetic(brg, magVar(bull))), int(nm+0.5), angels)
+			callsign, channelName, spokenBearing(jetBearing(bull, pos, magVar(bull))), int(nm+0.5), angels)
 	}
 	if !ok {
 		return fmt.Sprintf("%s, %s, unable, no bullseye on scope.", callsign, channelName)
 	}
-	brg, nm := bearingRangeFromRef(bull, pos[0], pos[1])
+	_, nm := bearingRangeFromRef(bull, pos[0], pos[1])
 	return fmt.Sprintf("%s, %s, bullseye %s for %d.",
-		callsign, channelName, spokenBearing(toMagnetic(brg, magVar(bull))), int(nm+0.5))
+		callsign, channelName, spokenBearing(jetBearing(bull, pos, magVar(bull))), int(nm+0.5))
 }
 
 // marshalAddresses open a call meant for Marshal (Whisper's spellings too).

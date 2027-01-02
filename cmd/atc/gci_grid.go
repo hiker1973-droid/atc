@@ -44,3 +44,9 @@ func gridBearing(mapName string, a, b orb.Point, brgTrue float64) float64 {
 	}
 	return brgTrue
 }
+
+// jetBearing is the bearing from a to b as the jet shows it on this map: off
+// the map grid, less the variation. Every spoken Command bearing uses it.
+func jetBearing(a, b orb.Point, magVar float64) float64 {
+	return toMagnetic(gridBearing(flagMap, a, b, initialBearing(a, b)), magVar)
+}

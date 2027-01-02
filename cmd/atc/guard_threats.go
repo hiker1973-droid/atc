@@ -187,7 +187,7 @@ func (w *guardWatch) scan(now time.Time, contacts []tacviewContact) []guardWarni
 			key := fmt.Sprintf("sam|%s|%s|%.1f|%.1f", cs, best.Label, best.Pos[0], best.Pos[1])
 			if w.due(key, now, guardSAMCooldown) {
 				say(key, fmt.Sprintf("%s, %s, SAM threat, %s, bearing %s, %d miles.", cs, w.name, best.Label,
-					spokenBearing(toMagnetic(initialBearing(p.Pos, best.Pos), magvar)), int(bestNm+0.5)))
+					spokenBearing(jetBearing(p.Pos, best.Pos, magvar)), int(bestNm+0.5)))
 				continue
 			}
 		}
@@ -215,7 +215,7 @@ func (w *guardWatch) scan(now time.Time, contacts []tacviewContact) []guardWarni
 			continue
 		}
 		text := fmt.Sprintf("%s, %s, unidentified aircraft, bearing %s, %d miles, angels %d.", cs, w.name,
-			spokenBearing(toMagnetic(initialBearing(p.Pos, near.Pos), magvar)), int(nearNm+0.5), int(near.AltFt/1000+0.5))
+			spokenBearing(jetBearing(p.Pos, near.Pos, magvar)), int(nearNm+0.5), int(near.AltFt/1000+0.5))
 		if tier == "far" && nearNm <= guardAirNearNm {
 			w.mark(fmt.Sprintf("air|%s|%s|far", cs, near.ID), now)
 		}

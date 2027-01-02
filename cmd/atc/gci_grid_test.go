@@ -112,3 +112,58 @@ func TestDivertBearingOnTheGrid(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+// Every bearing Command speaks is off the map grid. Two degrees of longitude
+// due east is 9 to 10 degrees from the true-north figure on Kola.
+func TestCommandBearingsOnTheGrid(t *testing.T) {
+	old := flagMap
+	t.Cleanup(func() { flagMap = old })
+	flagMap = "kola"
+	noVar := func(orb.Point) float64 { return 0 }
+	bull, me, tk := orb.Point{30, 68}, orb.Point{32, 68}, orb.Point{34, 68}
+	store := newTacviewPositions()
+	feedACMI(newMiniTacviewParser(store),
+		"0,ReferenceLongitude=0,ReferenceLatitude=0",
+		"b1,T=30|68|0,Type=Navaid+Static+Bullseye,Coalition=Allies",
+		"a1,T=32|68|6000,Type=Air+FixedWing,Name=FA-18C_hornet,Pilot=Raider 11 | Jedi,Coalition=Allies",
+		"k1,T=34|68|7315.2,Type=Air+FixedWing,Name=KC135MPRS,Pilot=Texaco11,Coalition=Allies")
+	grid := func(a, b orb.Point) string {
+		x, y := mapGrid("kola").ToProjected(a), mapGrid("kola").ToProjected(b)
+		brg := math.Mod(math.Atan2(y[0]-x[0], y[1]-x[1])*180/math.Pi+360, 360)
+		if off := math.Abs(math.Remainder(brg-initialBearing(a, b), 360)); off < 5 {
+			t.Fatalf("grid and true are only %.1f apart, the test proves nothing", off)
+		}
+		return spokenBearing(brg)
+	}
+	area := rangeArea{Letter: "A", Word: "Alpha", Where: "the field", What: "trucks", Pos: tk}
+	r, _ := newTestAreaBoard(nil)
+	r.areas = []rangeArea{area}
+	pic := &fakePicture{pos: me, have: true}
+	for name, c := range map[string]struct{ got, want string }{
+		"bullseye": {commandPositionResponse("Command, Raider 11, say bullseye", "Raider 11", "C", store, noVar), grid(bull, me)},
+		"radar":    {commandPositionResponse("Command, Raider 11, radar check", "Raider 11", "C", store, noVar), grid(bull, me)},
+		"tanker":   {commandPositionResponse("Command, Raider 11, request tanker", "Raider 11", "C", store, noVar), grid(me, tk)},
+		"bingo":    {commandBrevityResponse("Command, Raider 11, bingo, RTB", "Raider 11", "C", store, noVar), grid(me, tk)},
+		"area":     {r.Response("Command, Raider 11, proceeding to Alpha", "Raider 11", "C", pic, noVar), grid(me, tk)},
+	} {
+		if !strings.Contains(c.got, c.want) {
+			t.Errorf("%s: %q, want %s", name, c.got, c.want)
+		}
+	}
+	red := orb.Point{30.5, 68}
+	for _, off := range []float64{-20, 20} { // inside the 25 allowed, both sides
+		if _, ok := pickTarget([]tacviewContact{{ID: "r", Type: "Air+FixedWing", Color: "Red", AltFt: 20000, Pos: red, Seen: time.Now()}},
+			bull, math.Mod(jetBearing(bull, red, 0)+off+360, 360), 0, time.Now()); !ok {
+			t.Errorf("guard missed an aircraft %.0f degrees from the bearing given", off)
+		}
+	}
+	// Command and Darkstar give the Ramstein raid the same bullseye, give or
+	// take the degree or two between a field's variation and the mission's.
+	flagMap = "germany"
+	gBull, raid := orb.Point{9.949948, 50.649996}, orb.Point{12.11510, 51.03433}
+	got := jetBearing(gBull, raid, nearestFieldMagVar(gBull))
+	t.Logf("Command says %03.0f for the raid, Darkstar 081", got)
+	if math.Abs(got-81) > 2.5 {
+		t.Errorf("Command puts the raid at %.1f, Darkstar at 081", got)
+	}
+}

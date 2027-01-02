@@ -106,8 +106,8 @@ func (f *footholdTasking) Response(text, callsign, channelName string, store *ta
 		log.Info().Str("callsign", callsign).Str("zone", z.Name).Int("units", len(z.Units)).Msg("Foothold tasking: zone assigned")
 		resp := fmt.Sprintf("%s, %s, tasking %s", callsign, channelName, spokenZone(z.Name))
 		if havePos {
-			brg, nm := bearingRangeFromRef(pos, z.Pos[0], z.Pos[1])
-			resp += fmt.Sprintf(", bearing %s, %d miles", spokenBearing(toMagnetic(brg, nearestFieldMagVar(pos))), int(nm+0.5))
+			_, nm := bearingRangeFromRef(pos, z.Pos[0], z.Pos[1])
+			resp += fmt.Sprintf(", bearing %s, %d miles", spokenBearing(jetBearing(pos, z.Pos, nearestFieldMagVar(pos))), int(nm+0.5))
 		}
 		if th := footholdThreats(z.Units); len(th) > 0 {
 			resp += ". Threats " + strings.Join(th, ", ") + "."
