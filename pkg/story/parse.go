@@ -28,7 +28,7 @@ type Say struct {
 type Line struct {
 	ID      string `json:"id"`
 	Part    string `json:"part"`
-	Station string `json:"station"` // "command" or "tower"
+	Station string `json:"station"` // "command", "tower" or "radar"
 	When    string `json:"when"`
 	Says    []Say  `json:"says"`
 
@@ -37,6 +37,10 @@ type Line struct {
 	unlessSet string
 	unlessMin int
 	needs     string
+	repeat    float64 // said again this often while it stays true
+	firedSet  string  // only while this many of the set have fired
+	firedLo   int
+	firedHi   int
 	before    string // dropped once this group is in the mission
 	up        string // held until this unit is airborne, dropped if it is lost
 }
@@ -57,8 +61,9 @@ type Story struct {
 	Mission string   `json:"mission"` // part of the .miz name
 	Command string   `json:"command"`
 	Tower   string   `json:"tower"`
-	Home    string   `json:"home"` // ICAO whose tower speaks
-	Players []string `json:"-"`    // the player groups
+	Radar   string   `json:"radar"` // the AWACS, "" = it has no lines
+	Home    string   `json:"home"`  // ICAO whose tower speaks
+	Players []string `json:"-"`     // the player groups
 	// Hidden: the launcher shows a line only once it has played, so pilots do not
 	// read the mission in advance.
 	Hidden bool   `json:"hidden"`
@@ -133,8 +138,8 @@ func Parse(text string) (*Story, error) {
 				return nil, bad("line id %q is empty or used twice", cur.ID)
 			}
 			ids[cur.ID] = true
-			if cur.Station != "command" && cur.Station != "tower" {
-				return nil, bad("station must be command or tower, not %q", f[2])
+			if cur.Station != "command" && cur.Station != "tower" && cur.Station != "radar" {
+				return nil, bad("station must be command, tower or radar, not %q", f[2])
 			}
 			var err error
 			if cur.trig, err = parseTrigger(f[3]); err != nil {
@@ -184,6 +189,8 @@ func Parse(text string) (*Story, error) {
 			s.Command = val
 		case "tower":
 			s.Tower = val
+		case "radar":
+			s.Radar = val
 		case "set":
 			for _, n := range strings.Split(val, ",") {
 				s.sets[rest] = append(s.sets[rest], strings.TrimSpace(n))
@@ -216,6 +223,14 @@ func (s *Story) check(ids map[string]bool) error {
 			if s.Voices[y.Speaker] == "" && y.Speaker != s.Own(l) {
 				return fmt.Errorf("line %s: no voice for %q", l.ID, y.Speaker)
 			}
+			for _, m := range liveRe.FindAllStringSubmatch(y.Text, -1) {
+				if len(s.sets[m[2]]) == 0 {
+					return fmt.Errorf("line %s: no set %q", l.ID, m[2])
+				}
+			}
+			if rest := liveRe.ReplaceAllString(strings.ReplaceAll(y.Text, "{raider}", ""), ""); strings.ContainsAny(rest, "{}") {
+				return fmt.Errorf("line %s: cannot read the { } in it", l.ID)
+			}
 		}
 		t := l.trig
 		if (t.kind == "after" && !ids[t.arg]) || (l.needs != "" && !ids[l.needs]) {
@@ -223,6 +238,15 @@ func (s *Story) check(ids map[string]bool) error {
 		}
 		if n := len(s.sets[t.arg]); (t.kind == "dead" || t.kind == "return") && (n == 0 || t.hi > n) {
 			return fmt.Errorf("line %s: set %q is missing or too small", l.ID, t.arg)
+		}
+		if (t.kind == "fires" || t.kind == "clear" || t.kind == "inbound") && len(s.sets[t.arg]) == 0 {
+			return fmt.Errorf("line %s: no set %q", l.ID, t.arg)
+		}
+		if l.firedSet != "" && len(s.sets[l.firedSet]) == 0 {
+			return fmt.Errorf("line %s: no set %q", l.ID, l.firedSet)
+		}
+		if l.Station == "radar" && s.Radar == "" {
+			return fmt.Errorf("line %s needs a radar: name at the top", l.ID)
 		}
 		if l.unlessSet != "" && len(s.sets[l.unlessSet]) < l.unlessMin {
 			return fmt.Errorf("line %s: set %q is missing or too small", l.ID, l.unlessSet)
@@ -245,6 +269,9 @@ func (s *Story) Own(l *Line) string {
 	if l.Station == "tower" {
 		return s.Tower
 	}
+	if l.Station == "radar" {
+		return s.Radar
+	}
 	return s.Command
 }
 
@@ -258,6 +285,18 @@ func (l *Line) option(o string) error {
 	case len(f) == 3 && f[0] == "unless":
 		n, err := strconv.Atoi(f[2])
 		l.unlessSet, l.unlessMin = f[1], n
+		return err
+	case len(f) == 2 && f[0] == "repeat":
+		d, err := parseClock(f[1])
+		l.repeat = d
+		return err
+	case len(f) == 3 && f[0] == "fired":
+		lo, hi, ranged := strings.Cut(f[2], "-")
+		n, err := strconv.Atoi(lo)
+		l.firedSet, l.firedLo, l.firedHi = f[1], n, n
+		if ranged && err == nil {
+			l.firedHi, err = strconv.Atoi(hi)
+		}
 		return err
 	case len(f) == 2 && f[0] == "needs":
 		l.needs = f[1]
@@ -303,7 +342,7 @@ func parseTrigger(w string) (t trigger, err error) {
 		}
 		return v
 	}
-	n := map[string]int{"pilot": 0, "clock": 0, "landed": 0, "spare": 0, "after": 1, "near": 2, "dead": 2, "return": 3}
+	n := map[string]int{"pilot": 0, "clock": 0, "landed": 0, "spare": 0, "after": 1, "near": 2, "dead": 2, "return": 3, "fires": 1, "clear": 1, "inbound": 2}
 	want, known := n[t.kind]
 	switch {
 	case t.kind == "airborne" || t.kind == "appears" || t.kind == "lost":
@@ -313,9 +352,9 @@ func parseTrigger(w string) (t trigger, err error) {
 		t.arg = strings.Join(f, " ")
 	case !known || len(f) != want:
 		return t, fmt.Errorf("cannot read trigger %q", w)
-	case t.kind == "after":
+	case t.kind == "after" || t.kind == "fires" || t.kind == "clear":
 		t.arg = f[0]
-	case t.kind == "near":
+	case t.kind == "near" || t.kind == "inbound":
 		t.arg, t.nm = f[0], num(f[1])
 	case t.kind == "dead":
 		t.arg, t.lo = f[0], int(num(f[1]))

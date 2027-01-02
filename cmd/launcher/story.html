@@ -78,7 +78,7 @@ const api = p => (RIG ? '/rig/' + encodeURIComponent(RIG) : '') + p;
 function when(w) {   // the story file's own words, made readable
   return w.replace(/^(pilot|clock) \+/, 'Pilot in a jet for ').replace(/^airborne players/, 'Player airborne').replace(/^airborne (.+?)( \+|$)/, '$1 airborne$2')
     .replace(/^after (\S+) \+(.*)/, '$2 after line $1').replace(/^appears (.+?)( \+|$)/, '$1 appears$2')
-    .replace(/^dead (\S+) (\d+)/, '$1 destroyed: $2').replace(/^lost /, 'Shot down: ').replace(/^near (\S+) (\d+)/, 'Within $2 nm of the $1 point')
+    .replace(/^dead (\S+) (\d+)/, '$1 destroyed: $2').replace(/^lost /, 'Shot down: ').replace(/^fires (\S+)/, 'First missile from the $1').replace(/^clear (\S+)/, 'No $1 left that can fire').replace(/^inbound (\S+) (\d+)/, '$1 within $2 nm of home').replace(/^near (\S+) (\d+)/, 'Within $2 nm of the $1 point')
     .replace(/^return (\d+) (\S+) (\S+)/, 'Back within $1 nm, $2 destroyed: $3').replace(/^landed/, 'Landed and clear')
     .replace(/^spare \+(.*)/, 'Quiet for $1');
 }
@@ -113,7 +113,7 @@ async function refresh() {
 }
 
 function draw() {
-  const c = view.control, cmd = view.stations.command, twr = view.stations.tower;
+  const c = view.control, cmd = view.stations.command, twr = view.stations.tower, rdr = view.stations.radar || {};
   const ids = view.stories.map(s => s.id + s.title).join();
   if ($('story').dataset.ids !== ids) {
     $('story').dataset.ids = ids;
@@ -127,12 +127,12 @@ function draw() {
   $('start').textContent = on ? 'Start over' : 'Start';
   $('start').disabled = !admin || !s || !view.fits[s.id]; $('stop').disabled = !admin || !c.run;
   const st = (name, x) => `<span>${esc(name)}: <b class="${x.up ? 'ok' : 'bad'}">${x.up ? 'ready' : 'not running'}</b></span>`;
-  $('facts').innerHTML = (s ? st(s.command, cmd) + st(s.tower, twr) : '')
+  $('facts').innerHTML = (s ? st(s.command, cmd) + st(s.tower, twr) + (s.radar ? st(s.radar, rdr) : '') : '')
     + `<span>Mission: <b>${esc(view.mission || 'unknown')}</b></span>` + (cmd.up ? `<span>Mission time: <b>${clock(cmd.now)}</b></span>` : '');
   if (view.errors) say('A story file has a mistake: ' + view.errors.join('; '), 'bad');
   else if (s && !view.fits[s.id]) say('This story is for a different mission from the one loaded.', 'warn');
-  else if (on && (cmd.note || twr.note)) say(cmd.note || twr.note, 'warn');
-  else if (s && !(cmd.up && twr.up)) say('Start the ' + s.theatre[0].toUpperCase() + s.theatre.slice(1) + ' roles on the Dashboard first.', 'warn');
+  else if (on && (cmd.note || twr.note || (s.radar && rdr.note))) say(cmd.note || twr.note || rdr.note, 'warn');
+  else if (s && !(cmd.up && twr.up && (rdr.up || !s.radar))) say('Start the ' + s.theatre[0].toUpperCase() + s.theatre.slice(1) + ' roles on the Dashboard first.', 'warn');
   else if (on && !cmd.pilot) say('Waiting for a pilot to get in a jet.', 'warn');
   else say('', '');
   if (!s) { $('lines').innerHTML = ''; drawn = ''; return; }
@@ -141,7 +141,7 @@ function draw() {
     if (l.part !== part) { part = l.part; h += `<h3>${esc(part)}</h3>`; }
     const x = (on && ((view.stations[l.station].lines || {})[l.id])) || {};
     const label = {played: '<span class="ok">Played</span> at ' + clock(x.at || 0), skipped: 'Skipped: ' + esc(x.why || ''), due: '<span class="warn">Next, waiting for quiet</span>'}[x.state] || (on ? '<span class="muted">Waiting</span>' : '');
-    h += `<div class="ln ${x.state || ''}"><span class="id">${esc(l.id)}</span><div>${l.says.map(y => `<p><b>${esc(y.speaker)}:</b> ${esc(y.text)}</p>`).join('') || '<p class="when">Hidden until it plays</p>'}<span class="when">${esc(when(l.when))} · ${l.station === 'tower' ? 'Tower' : 'Command'}</span></div><span class="st">${label}</span><span class="go">${on && admin ? `<button data-line="${esc(l.id)}">Play now</button>` : ''}</span></div>`;
+    h += `<div class="ln ${x.state || ''}"><span class="id">${esc(l.id)}</span><div>${l.says.map(y => `<p><b>${esc(y.speaker)}:</b> ${esc(y.text.replace(/\{where [^}]*\}/g, '(live bullseye)').replace(/\{miles [^}]*\}/g, '(live)'))}</p>`).join('') || '<p class="when">Hidden until it plays</p>'}<span class="when">${esc(when(l.when))} · ${({tower: 'Tower', radar: 'Darkstar'})[l.station] || 'Command'}</span></div><span class="st">${label}</span><span class="go">${on && admin ? `<button data-line="${esc(l.id)}">Play now</button>` : ''}</span></div>`;
   }
   if (h !== drawn) { $('lines').innerHTML = h; drawn = h; }
 }

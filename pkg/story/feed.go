@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/paulmach/orb"
 
@@ -24,16 +25,22 @@ type Facts struct {
 	Down   map[string]float64 `json:"down"`  // unit -> landed after flying
 	Clear  map[string]float64 `json:"clear"` // unit -> clear of the runway after landing
 	FarOut map[string]bool    `json:"far"`   // unit -> has been well away from home
+	Fired  map[string]float64 `json:"fired"` // unit -> let its first missile go
+	Left   map[string]bool    `json:"left"`  // unit -> flew home and was taken out of the mission: not a kill
 }
 
 func newFacts() Facts {
 	return Facts{Seen: map[string]float64{}, Group: map[string]string{}, Gone: map[string]float64{}, Up: map[string]float64{},
-		Down: map[string]float64{}, Clear: map[string]float64{}, FarOut: map[string]bool{}}
+		Down: map[string]float64{}, Clear: map[string]float64{}, FarOut: map[string]bool{},
+		Fired: map[string]float64{}, Left: map[string]bool{}}
 }
 
 type object struct {
 	name, group, typ string
+	blue             bool
 	lon, lat, altFt  float64
+	x, y             float64 // DCS's own map, metres east and north
+	homeNm, nearNm   float64 // from home: now, and the closest it has been
 	hasPos, watched  bool
 	decided          bool
 }
@@ -47,6 +54,8 @@ type Feed struct {
 	refLon, refLat float64
 	fields         []*airfield.Airfield
 	home           *airfield.Airfield
+	bull           *object   // blue's bullseye
+	date           time.Time // the mission's date, for the magnetic variation
 	players        []string
 	settleAt       float64 // after a connect: when absent units count as gone
 	settling       bool
@@ -79,6 +88,7 @@ func (d *Feed) watch(players []string) {
 func (d *Feed) Connected() {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	d.bull = nil
 	d.objs, d.byName, d.fresh = map[string]*object{}, map[string]*object{}, true
 }
 
@@ -89,6 +99,9 @@ const (
 	deckFt    = 120.0
 	fieldNm   = 3.0
 	farNm     = 60.0
+	firedNm   = 0.15 // a missile's first position, from the jet that fired it
+	turnedNm  = 3.0
+	leftNm    = 100.0 // gone this far out on the way home: not shot down
 )
 
 func (d *Feed) Line(line string) {
@@ -110,6 +123,9 @@ func (d *Feed) Line(line string) {
 			if o.watched && d.byName[o.name] == o {
 				delete(d.byName, o.name)
 				d.f.Gone[o.name] = d.f.Now
+				if o.away() && o.homeNm > leftNm {
+					d.f.Left[o.name] = true
+				}
 			}
 		}
 		return
@@ -121,6 +137,9 @@ func (d *Feed) Line(line string) {
 	if id == "0" {
 		for _, p := range strings.Split(rest, ",") {
 			k, v, _ := strings.Cut(p, "=")
+			if k == "ReferenceTime" {
+				d.date, _ = time.Parse(time.RFC3339, v)
+			}
 			f, err := strconv.ParseFloat(v, 64)
 			if err != nil {
 				continue
@@ -154,9 +173,22 @@ func (d *Feed) Line(line string) {
 			o.group = v
 		case "Type":
 			o.typ = v
+		case "Color":
+			o.blue = v == "Blue"
 		case "T":
 			o.move(strings.Split(v, "|"), d.refLon, d.refLat)
 		}
+	}
+	if o.blue && strings.Contains(o.typ, "Bullseye") {
+		d.bull = o
+		return
+	}
+	if !o.decided && o.typ != "" && strings.Contains(o.typ, "Missile") && o.hasPos {
+		o.decided = true
+		if !d.fresh && !d.settling { // not the ones already flying when we connected
+			d.fired(o)
+		}
+		return
 	}
 	if !o.decided && o.typ != "" && o.name != "" {
 		o.decided = true
@@ -184,6 +216,30 @@ func (o *object) move(c []string, refLon, refLat float64) {
 	b := get(1, 1, refLat, &o.lat)
 	get(2, 3.28084, 0, &o.altFt)
 	o.hasPos = o.hasPos || (a && b)
+	east := 3 // lon|lat|alt|east|north, or with roll|pitch|yaw in between and the heading last
+	if len(c) == 9 {
+		east = 6
+	}
+	if len(c) == 5 || len(c) == 9 {
+		get(east, 1, 0, &o.x)
+		get(east+1, 1, 0, &o.y)
+	}
+}
+
+// away: it has turned back from home.
+func (o *object) away() bool { return o.homeNm > o.nearNm+turnedNm }
+
+// fired finds who let a missile go: it starts within 100 m of its own jet.
+func (d *Feed) fired(m *object) {
+	best, who := firedNm, ""
+	for n, o := range d.byName {
+		if nm := distNm(orb.Point{o.lon, o.lat}, orb.Point{m.lon, m.lat}); o.hasPos && nm < best && strings.HasPrefix(o.typ, "Air+") {
+			best, who = nm, n
+		}
+	}
+	if _, before := d.f.Fired[who]; who != "" && !before {
+		d.f.Fired[who] = d.f.Now
+	}
 }
 
 func (d *Feed) arrived(o *object) {
@@ -197,6 +253,8 @@ func (d *Feed) arrived(o *object) {
 		delete(d.f.Down, o.name)
 		delete(d.f.Clear, o.name)
 		delete(d.f.FarOut, o.name)
+		delete(d.f.Fired, o.name)
+		delete(d.f.Left, o.name)
 	}
 	d.f.Group[o.name] = o.group
 	if d.isPlayer(o.group) && d.f.Pilot == 0 {
@@ -236,6 +294,12 @@ func (d *Feed) reset(t float64) {
 
 func (d *Feed) moved(o *object) {
 	pt := orb.Point{o.lon, o.lat}
+	if d.home != nil {
+		o.homeNm = distNm(pt, d.home.Center)
+		if o.nearNm == 0 || o.homeNm < o.nearNm {
+			o.nearNm = o.homeNm
+		}
+	}
 	near, elev := fieldNm, 0.0
 	atField := false
 	for _, af := range d.fields {

@@ -120,6 +120,7 @@ type atisState struct {
 	windFrom    float64
 	windKts     float64
 	ceilingFt    float64
+	visNm        float64
 	activeRwy    string
 	lastTowerRwy string // last non-empty runway the paired tower reported; held across a blip
 	cachedMP3    []byte
@@ -127,7 +128,28 @@ type atisState struct {
 }
 
 func (s *atisState) weatherKey() string {
-	return fmt.Sprintf("%.2f|%.0f|%.0f|%.0f|%s", s.altimeter, s.windFrom, s.windKts, s.ceilingFt, s.activeRwy)
+	return fmt.Sprintf("%.2f|%.0f|%.0f|%.0f|%s|%s", s.altimeter, s.windFrom, s.windKts, s.ceilingFt, s.activeRwy, atisLowVis(s.visNm))
+}
+
+// atisLowVis is the visibility as ATIS reads it, in statute miles, "" when it is
+// good enough to leave out. Under about two miles in a DCS mission is fog.
+func atisLowVis(visNm float64) string {
+	sm := visNm * 1.15078
+	switch {
+	case visNm <= 0 || sm >= 5:
+		return ""
+	case sm < 0.375:
+		return "visibility one quarter mile in fog"
+	case sm < 0.625:
+		return "visibility one half mile in fog"
+	case sm < 0.875:
+		return "visibility three quarters of a mile in fog"
+	case sm < 1.5:
+		return "visibility one mile in fog"
+	case sm < 2.5:
+		return "visibility two miles in fog"
+	}
+	return fmt.Sprintf("visibility %.0f miles", sm)
 }
 
 func identWord(n int) string {
@@ -186,7 +208,14 @@ func buildATISTextIdent(station *atisStation, state *atisState, ident string) st
 	sb.WriteString(fmt.Sprintf("%s information %s. ", station.Name, ident))
 	if station.TACAN != "" { sb.WriteString(station.TACAN + " ") }
 	if station.ILS != "" { sb.WriteString(station.ILS + " ") }
-	sb.WriteString(fmt.Sprintf("%s%s. Altimeter %s. ", windStr, ceilStr, altStr))
+	visStr := atisLowVis(state.visNm)
+	if visStr != "" {
+		visStr = ", " + visStr
+	}
+	sb.WriteString(fmt.Sprintf("%s%s%s. Altimeter %s. ", windStr, visStr, ceilStr, altStr))
+	if state.visNm > 0 && state.visNm < 3 && station.ILS != "" { // the tower clears straight-in only
+		sb.WriteString("Instrument conditions, expect an ILS approach. ")
+	}
 	// Announce the live active runway pulled from the paired tower (state.activeRwy
 	// is synced via fetchTowerRunway each broadcast). Only stations that have a
 	// paired tower get a runway line — Liwa/Kish are advisory-only and have no
@@ -245,6 +274,7 @@ func atisLoop(ctx context.Context, station *atisStation, apiKey, eamPassword, sr
 		ceil, alt := atcCtrl.GetWeatherState()
 		state.altimeter = alt
 		state.ceilingFt = ceil
+		state.visNm = atcCtrl.GetVisibilityNm()
 		// Get wind from airfield state
 		state.windFrom = atcCtrl.GetWindFrom()
 		state.windKts  = atcCtrl.GetWindKts()

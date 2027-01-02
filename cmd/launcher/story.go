@@ -90,7 +90,7 @@ func buildStoryView() storyView {
 		v.Stories = append(v.Stories, s)
 		v.Fits[s.ID] = v.Mission == "" || s.Fits(v.Mission)
 	}
-	for _, key := range []string{"command", "tower"} {
+	for _, key := range []string{"command", "tower", "radar"} {
 		var r storyReport
 		b, err := os.ReadFile(filepath.Join(rootDir, "radio_story_"+key+".json"))
 		if err != nil || json.Unmarshal(b, &r) != nil {

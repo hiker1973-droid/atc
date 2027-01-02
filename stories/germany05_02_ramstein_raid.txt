@@ -1,0 +1,100 @@
+# Radio story for Ramstein Raid (v1.1 and later, night and day). Edit the words
+# freely; the "when" part of each == line decides what sets it off. The options
+# are explained at the top of old/germany_01_iron_hand.txt, and these are new:
+#   station radar        said by the AWACS on its own frequency
+#   clock +0:30          so long after the first pilot sat down, as the mission counts
+#   before <group>       dropped once that group is in the mission
+#   fires <set>          one of the set has let a missile go
+#   inbound <set> <nm>   the set's lead jet is this close to home
+#   clear <set>          none of the set can still fire: shot down, fired or gone home
+#   repeat 2:00          said again every two minutes while it stays true
+#   fired <set> 1-10     only if that many of the set have fired
+#   {where <set>}        the lead jet's bullseye, altitude, hot or cold, live
+#   {miles <set>}        its distance from home, live
+# The lead jet is the one closest to home that still has its missile.
+title: Ramstein Raid
+theatre: germany
+mission: GER05_02_RAMSTEIN_RAID
+# must be in the mission, or the story stays silent
+proof: VENOM 2-1
+players: RAIDER 1
+home: ETAR
+command: Keystone
+tower: Ramstein Tower
+radar: Darkstar
+set bombers: BLACKJACK 1-1, BLACKJACK 1-2, BLACKJACK 2-1, BLACKJACK 2-2, BLACKJACK 3-1, BLACKJACK 3-2
+set bombers: BLACKJACK 4-1, BLACKJACK 4-2, BLACKJACK 5-1, BLACKJACK 5-2
+set wave2: BLACKJACK 2-1, BLACKJACK 2-2, BLACKJACK 4-1, BLACKJACK 4-2
+voice Venom 1-1: charlie
+voice Wizard 1-1: hank
+voice Rough Rider 1-1: brian
+
+== 1 | Condition red | tower | clock +0:30 | before BLACKJACK 1
+Ramstein Tower: All stations, Ramstein Tower. Condition red, condition red. Raider, Venom, scramble, scramble, scramble.
+
+== 2 | Condition red | command | clock +1:15 | before BLACKJACK 1
+Keystone: All stations, Keystone. Large raid forming over Saxony, expected target Ramstein. Raider, take CAP Raider. Venom, take CAP Venom in the north.
+
+== 3 | Condition red | tower | clock +3:00 | before BLACKJACK 1
+Ramstein Tower: All stations, Ramstein Tower. Field is in fog, visibility one mile, tops two thousand. Straight in approaches only.
+
+== 4 | Getting airborne | command | airborne WIZARD 1 +1:30 | late 4:00 | before BLACKJACK 1
+Wizard 1-1: Keystone, Wizard one one, airborne from Ramstein, on top at two thousand. Radar is coming up.
+Keystone: Wizard one one, Keystone, copy. Watch the east for us.
+
+== 5 | Getting airborne | command | airborne VENOM 1 +1:30 | late 4:00 | before BLACKJACK 1
+Venom 1-1: Keystone, Venom one one, airborne from Ramstein, Venom two in trail. Proceeding north.
+Keystone: Venom one one, Keystone, copy. Hold CAP Venom until I call you.
+
+== 6 | Getting airborne | command | airborne players +1:30 | late 4:00 | before BLACKJACK 1
+Keystone: Raider, Keystone, copy airborne. Proceed CAP Raider. Darkstar has your picture on two six four decimal zero.
+
+== R1 | The raid | radar | appears BLACKJACK 1 +0:02 | late 1:30
+Darkstar: All stations, Darkstar. Raid, raid, raid. {where bombers}. Blackjacks with Flanker escort.
+
+== 7 | The raid | command | appears BLACKJACK 1 +0:20 | late 2:00
+Keystone: Raider, Keystone. Commit, commit. First wave is yours. Lead bombers {where bombers}. Bombers first. Kill them before sixty two miles from Ramstein.
+
+== R2 | The raid | radar | appears BLACKJACK 1 +2:00 | repeat 2:00
+Darkstar: Raider, Darkstar. Lead bombers {where bombers}. {miles bombers} miles from Ramstein.
+
+== R3 | The raid | radar | appears BLACKJACK 2 +0:10 | late 1:30
+Darkstar: All stations, Darkstar. New group, second wave. {where wave2}.
+
+== 8 | The fight | command | inbound wave2 125 | late 2:00 | up VENOM 1-1
+Keystone: Venom, Keystone. Commit, commit. Second wave is yours. Lead bombers {where wave2}. Raider, help Venom when your wave is dead.
+Venom 1-1: Venom, committing.
+
+== 9 | The fight | command | inbound bombers 75 | late 0:40
+Keystone: Raider, Keystone. Lead bombers are about ten miles from their launch point. Kill them now.
+
+== 10 | The fight | command | dead bombers 1 | late 1:00
+Keystone: All stations, Keystone. First Blackjack is down. Keep hitting them.
+
+== 11 | The fight | command | dead bombers 3 | late 1:00
+Keystone: All stations, Keystone. Three bombers down. Watch your fuel.
+
+== R4 | Vampires | radar | fires bombers | late 1:30
+Darkstar: All stations, Darkstar. Vampire, vampire, vampire. Cruise missiles inbound to Ramstein, about eight minutes out. Shoot them down if you can.
+
+== 12 | Vampires | tower | fires bombers +0:20 | late 2:00
+Ramstein Tower: All stations, Ramstein Tower. Cruise missiles inbound. Take cover, take cover, take cover.
+
+== 13 | Raider down | command | lost players | late 3:00
+Keystone: Rough Rider, Keystone. Raider jet is down. Stand by for a pickup.
+Rough Rider 1-1: Keystone, Rough Rider one one, copy. Crew is ready.
+
+== 14 | The result | command | clear bombers +0:15 | late 3:00 | fired bombers 0
+Keystone: All stations, Keystone. The raid is broken. Not one missile got away. Good work. Ramstein is still in fog, plan the ILS.
+
+== 15 | The result | command | clear bombers +0:15 | late 3:00 | fired bombers 1-10
+Keystone: All stations, Keystone. The last of the bombers is down or running for home. Missiles are still inbound to Ramstein. Raider, stay clear of the field until I call you.
+
+== 16 | The result | command | after 15 +9:00 | late 5:00
+Keystone: All stations, Keystone. No more missiles in the air. Raider, return to base. Ramstein is in fog, plan the ILS. Spangdahlem is your divert.
+
+== 17 | Coming home | tower | landed +1:00
+Ramstein Tower: {raider}, Ramstein Tower, welcome home. Crew chief has the coffee on.
+
+== S1 | Quiet stretches | command | spare +5:00 | before BLACKJACK 1
+Keystone: All stations, Keystone. The raid is still forming. Stay ready.

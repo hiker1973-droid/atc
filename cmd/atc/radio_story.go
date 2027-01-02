@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -73,7 +74,7 @@ func storyTacviewConnected() {
 
 // storyStation is how a radio story gets on one frequency.
 type storyStation struct {
-	key     string // "command" or "tower"
+	key     string // "command", "tower" or "radar"
 	srsName string // our own SRS client name there
 	voice   func() voiceProfile
 	quiet   func() bool                // nobody is talking or waiting for an answer
@@ -319,6 +320,39 @@ func startCommandStory(ctx context.Context, apiKey string, freqMHz float64, trac
 				noteOwnTX(freqMHz, text)
 				transmitExternalAudioFile(ctx, mp3, freqMHz, name, srsHost, srsPort, flagExternalAudio)
 			})
+		},
+	})
+}
+
+// startRadarStory runs it on the GCI's frequency, between the GCI's own calls.
+// Nothing is said, or paid for, while no pilot is tuned in or no AWACS is up.
+func startRadarStory(ctx context.Context, apiKey string, air chan<- func(), inFlight *atomic.Int32, heard *atomic.Int64, onStation func() bool) {
+	srsHost, srsPort, _ := net.SplitHostPort(flagSRSAddr)
+	go runRadioStory(ctx, apiKey, strings.ToLower(flagMap), "", storyStation{
+		key: "radar", srsName: flagGCICallsign, voice: gciVoice,
+		quiet: func() bool {
+			return gciSRSBook.HumansOnFrequency() > 0 && onStation() && inFlight.Load() == 0 && !ownTXOnAir(flagGCIFreq) &&
+				time.Since(time.UnixMilli(heard.Load())) >= storyQuiet
+		},
+		pilotAt: func(since time.Time) bool { return time.UnixMilli(heard.Load()).After(since) },
+		air: func(play func(func([]byte, string, string, bool))) {
+			done := make(chan struct{})
+			run := func() {
+				defer close(done)
+				play(func(mp3 []byte, name, text string, _ bool) {
+					broadcastLog("tx", flagGCICallsign+" TX → "+text)
+					noteOwnTX(flagGCIFreq, text)
+					transmitExternalAudioFile(ctx, mp3, flagGCIFreq, name, srsHost, srsPort, flagExternalAudio)
+				})
+			}
+			select {
+			case air <- run:
+				select {
+				case <-done:
+				case <-ctx.Done():
+				}
+			case <-ctx.Done():
+			}
 		},
 	})
 }

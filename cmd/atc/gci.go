@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/martinlindhe/unit"
@@ -306,6 +307,7 @@ func runGCI(ctx context.Context, apiKey string) {
 	}
 	controller.AutoPictureQuiet = func() bool { return !onStation() }
 	say := make(chan string, 4) // free text for gciSpeak: on / off station
+	air := make(chan func())    // the radio story's turns on the one transmitter
 
 	var wg sync.WaitGroup
 	wg.Go(func() {
@@ -335,7 +337,12 @@ func runGCI(ctx context.Context, apiKey string) {
 
 	calls := make(chan controller.Call)
 	wg.Go(func() { ctrl.Run(ctx, calls) })
-	wg.Go(func() { gciSpeak(ctx, apiKey, comp, calls, say, store) })
+	wg.Go(func() { gciSpeak(ctx, apiKey, comp, calls, say, air, store) })
+	var inFlight atomic.Int32
+	var heard atomic.Int64 // unix ms a pilot was last understood here
+	if flagRadioStory && coalition == coalitions.Blue {
+		startRadarStory(ctx, apiKey, air, &inFlight, &heard, onStation)
+	}
 	// Station watch + the dashboard chip's status file (gci_coverage.go).
 	wg.Go(func() {
 		tk := time.NewTicker(10 * time.Second)
@@ -381,8 +388,9 @@ func runGCI(ctx context.Context, apiKey string) {
 	})
 
 	voiceNetLoop(ctx, flagSRSAddr, flagGCIFreq, cs, apiKey, flagEAMPassword, gciVoice(), flagExternalAudio,
-		gciWhisperPrompt(cs), nil,
+		gciWhisperPrompt(cs), &inFlight,
 		func(text string) (string, string) {
+			heard.Store(time.Now().UnixMilli())
 			if t := gciOwnName(text, cs); t != text {
 				log.Info().Str("text", text).Str("as", t).Msg("GCI: called by another AWACS name")
 				text = t
@@ -587,13 +595,15 @@ func gciCheckIn(comp composer.Composer, c brevity.CheckInResponse) composer.Natu
 }
 
 // gciSpeak speaks the controller's calls one at a time, in order.
-func gciSpeak(ctx context.Context, apiKey string, comp composer.Composer, calls <-chan controller.Call, say <-chan string, store *tacviewPositions) {
+func gciSpeak(ctx context.Context, apiKey string, comp composer.Composer, calls <-chan controller.Call, say <-chan string, air <-chan func(), store *tacviewPositions) {
 	srsHost, srsPort, _ := net.SplitHostPort(flagSRSAddr)
 	vp := gciVoice()
 	for {
 		select {
 		case <-ctx.Done():
 			return
+		case play := <-air:
+			play()
 		case text := <-say:
 			// "on station" / "off station": the same two lines every day, kept on disk.
 			mp3, err := synthesizeSpeechKept(ctx, apiKey, text, vp)

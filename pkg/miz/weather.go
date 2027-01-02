@@ -23,7 +23,9 @@ type Weather struct {
 	WindKts     float64
 	CeilFt      float64 // 25000 sentinel when there is no broken or overcast layer
 	Clouds      string  // the cloud preset's name when the mission uses one, e.g. "Scattered Showers 3"
-	VisNm       float64
+	VisNm       float64 // at sea level: in the fog when the mission has some
+	ClearVisNm  float64 // above the fog
+	FogTopFt    float64 // MSL, 0 = no fog
 	AltInHg     float64
 	TempC       float64
 	Theatre     string // the mission's map as DCS names it, e.g. "Caucasus", "PersianGulf"
@@ -44,6 +46,13 @@ var (
 	qnhRE        = regexp.MustCompile(key("qnh") + `([\d.]+)`)
 	groundWindRE = regexp.MustCompile(`(?s)` + key("atGround") + `\{[^{}]*?` + key("speed") + `([\d.]+)[^{}]*?` + key("dir") + `(\d+)`)
 	visRE        = regexp.MustCompile(`(?s)` + key("visibility") + `\{[^{}]*?` + key("distance") + `(\d+)`)
+	// DCS's current fog. Only its "manual" form says how thick it is; the
+	// automatic modes leave that to the simulator.
+	fogRE        = regexp.MustCompile(`(?s)` + key("fog2") + `\{[^{}]*?` + key("manual") + `\{(.*?\}[^{}]*?)\}`)
+	fogStepRE    = regexp.MustCompile(`\{([^{}]*)\}`)
+	fogTimeRE    = regexp.MustCompile(key("time") + `(-?[\d.]+)`)
+	fogVisRE     = regexp.MustCompile(key("visibility") + `([\d.]+)`)
+	fogThickRE   = regexp.MustCompile(key("thickness") + `([\d.]+)`)
 	cloudsBaseRE = regexp.MustCompile(`(?s)` + key("clouds") + `\{[^{}]*?` + key("base") + `(\d+)`)
 	cloudsDenRE  = regexp.MustCompile(`(?s)` + key("clouds") + `\{[^{}]*?` + key("density") + `(\d+)`)
 	cloudsPreRE  = regexp.MustCompile(`(?s)` + key("clouds") + `\{[^{}]*?` + key("preset") + `"([^"]+)"`)
@@ -139,6 +148,11 @@ func ReadMizWeather(mizPath string) (Weather, error) {
 			w.VisNm = 50
 		}
 	}
+	w.ClearVisNm = w.VisNm
+	if visM, topM := fogAtStart(s); visM > 0 && topM > 0 {
+		w.FogTopFt = topM * 3.28084
+		w.VisNm = min(w.VisNm, visM/1852.0)
+	}
 	// A cloud preset (density 0 plus a preset name) keeps its layers in DCS's
 	// clouds.lua, not the .miz: the ceiling is the lowest broken or overcast
 	// layer, moved by the mission's base. Every Training and Foothold mission
@@ -170,4 +184,35 @@ func ReadMizWeather(mizPath string) (Weather, error) {
 		w.TempC = t
 	}
 	return w, nil
+}
+
+// VisAtFt is the visibility at a field: fog lies from sea level to its top, so
+// a field above it is clear.
+func (w Weather) VisAtFt(elevFt int) float64 {
+	if w.FogTopFt > 0 && float64(elevFt) >= w.FogTopFt {
+		return w.ClearVisNm
+	}
+	return w.VisNm
+}
+
+// fogAtStart is the manual fog at mission start: visibility and top, metres.
+func fogAtStart(s string) (visM, topM float64) {
+	block := fogRE.FindStringSubmatch(s)
+	if block == nil {
+		return 0, 0
+	}
+	num := func(re *regexp.Regexp, in string) float64 {
+		if m := re.FindStringSubmatch(in); m != nil {
+			v, _ := strconv.ParseFloat(m[1], 64)
+			return v
+		}
+		return 0
+	}
+	first := -1.0
+	for _, step := range fogStepRE.FindAllStringSubmatch(block[1], -1) {
+		if at := num(fogTimeRE, step[1]); first < 0 || at < first {
+			first, visM, topM = at, num(fogVisRE, step[1]), num(fogThickRE, step[1])
+		}
+	}
+	return visM, topM
 }

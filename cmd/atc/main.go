@@ -696,14 +696,14 @@ func run(cmd *cobra.Command, args []string) error {
 			log.Warn().Err(err).Str("miz", mizPath).Msg(".miz weather read failed — using --static-* flags")
 			return false
 		}
-		atcCtrl.SetFullWeather(w.WindDirTrue, w.WindKts, fieldCeilFt(w.CeilFt, ceilElevFt), w.VisNm, w.AltInHg, flagStaticNight)
+		atcCtrl.SetFullWeather(w.WindDirTrue, w.WindKts, fieldCeilFt(w.CeilFt, ceilElevFt), w.VisAtFt(ceilElevFt), w.AltInHg, flagStaticNight)
 		log.Info().
 			Str("miz", filepath.Base(mizPath)).
 			Float64("windDirTrue", w.WindDirTrue).
 			Float64("windKts", w.WindKts).
 			Float64("ceilFt", w.CeilFt).
 			Float64("fieldCeilFt", fieldCeilFt(w.CeilFt, ceilElevFt)).
-			Float64("visNm", w.VisNm).
+			Float64("visNm", w.VisAtFt(ceilElevFt)).
 			Float64("altInHg", w.AltInHg).
 			Float64("tempC", w.TempC).
 			Msg("Weather loaded from .miz")
@@ -719,7 +719,7 @@ func run(cmd *cobra.Command, args []string) error {
 		pointerFile: flagMizWatchFile,
 		read:        miz.ReadMizWeather,
 		apply: func(w miz.Weather) {
-			atcCtrl.SetFullWeather(w.WindDirTrue, w.WindKts, fieldCeilFt(w.CeilFt, ceilElevFt), w.VisNm, w.AltInHg, flagStaticNight)
+			atcCtrl.SetFullWeather(w.WindDirTrue, w.WindKts, fieldCeilFt(w.CeilFt, ceilElevFt), w.VisAtFt(ceilElevFt), w.AltInHg, flagStaticNight)
 			loadAIRoutes(atcCtrl, w.SourcePath)
 		},
 	}, bootMiz)

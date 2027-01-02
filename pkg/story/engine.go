@@ -1,6 +1,7 @@
 package story
 
 import (
+	"math"
 	"sort"
 	"strings"
 
@@ -66,6 +67,12 @@ func (e *Engine) Restore(v Saved) {
 	}
 	e.Feed.mu.Lock()
 	defer e.Feed.mu.Unlock()
+	if v.Facts.Fired == nil { // saved by an older version
+		v.Facts.Fired = map[string]float64{}
+	}
+	if v.Facts.Left == nil {
+		v.Facts.Left = map[string]bool{}
+	}
 	e.Feed.f = v.Facts
 	v.Facts = Facts{}
 	e.V = v
@@ -125,7 +132,15 @@ func (e *Engine) Next() *Line {
 		if l.Station != e.Station {
 			continue
 		}
-		if st := e.V.Lines[l.ID].State; st == "played" || st == "skipped" {
+		st := e.V.Lines[l.ID]
+		if st.State == "played" && l.repeat > 0 {
+			if at := st.At + l.repeat; at <= now && e.unfit(l) == "" {
+				e.V.Due[l.ID] = at
+				due = append(due, l)
+			}
+			continue
+		}
+		if st.State == "played" || st.State == "skipped" {
 			continue
 		}
 		at, latched := e.V.Due[l.ID]
@@ -192,6 +207,18 @@ func (e *Engine) unfit(l *Line) string {
 	if l.unlessSet != "" && e.deadIn(l.unlessSet) >= l.unlessMin {
 		return "no longer true"
 	}
+	if l.firedSet != "" {
+		if n := e.firedIn(l.firedSet); n < l.firedLo || n > l.firedHi {
+			return "not how it went"
+		}
+	}
+	for _, y := range l.Says {
+		for _, m := range liveRe.FindAllStringSubmatch(y.Text, -1) {
+			if e.lead(m[2]) == nil || e.Feed.bull == nil {
+				return "nothing left to point at"
+			}
+		}
+	}
 	if l.before != "" {
 		for u := range e.Feed.f.Seen {
 			if e.Feed.f.Group[u] == l.before {
@@ -227,11 +254,22 @@ func (e *Engine) Played(id string) {
 
 // Text fills in the player the line is about.
 func (e *Engine) Text(l *Line, text string) string {
-	if !strings.Contains(text, "{raider}") {
+	if !strings.Contains(text, "{") {
 		return text
 	}
 	e.Feed.mu.Lock()
 	defer e.Feed.mu.Unlock()
+	text = liveRe.ReplaceAllStringFunc(text, func(tag string) string {
+		m := liveRe.FindStringSubmatch(tag)
+		o := e.lead(m[2])
+		if o == nil || e.Feed.bull == nil {
+			return "position unknown" // only if it went this very second
+		}
+		if m[1] == "miles" {
+			return spokenNumber(int(math.Round(o.homeNm)))
+		}
+		return e.Feed.where(o)
+	})
 	who := e.V.Who[l.ID]
 	if who == "" {
 		if in := e.playersIn(); len(in) > 0 {
@@ -281,7 +319,7 @@ func (e *Engine) airborne(unit string) bool {
 func (e *Engine) deadIn(set string) int {
 	n := 0
 	for _, u := range e.S.sets[set] {
-		if at, gone := e.Feed.f.Gone[u]; gone && e.Feed.f.Now-at >= goneSec {
+		if at, gone := e.Feed.f.Gone[u]; gone && !e.Feed.f.Left[u] && e.Feed.f.Now-at >= goneSec {
 			n++
 		}
 	}
@@ -327,7 +365,7 @@ func (e *Engine) dueAt(l *Line) (float64, bool) {
 	case "dead":
 		var at []float64
 		for _, u := range e.S.sets[t.arg] {
-			if g, gone := f.Gone[u]; gone {
+			if g, gone := f.Gone[u]; gone && !f.Left[u] {
 				at = append(at, g)
 			}
 		}
@@ -336,6 +374,41 @@ func (e *Engine) dueAt(l *Line) (float64, bool) {
 		}
 		sort.Float64s(at)
 		return at[t.lo-1] + goneSec + t.delay, true
+	case "fires":
+		best, ok := 0.0, false
+		for _, u := range e.S.sets[t.arg] {
+			if at, shot := f.Fired[u]; shot && (!ok || at < best) {
+				best, ok = at, true
+			}
+		}
+		return best + t.delay, ok
+	case "inbound":
+		o := e.lead(t.arg)
+		return f.Now, o != nil && o.hasPos && o.homeNm > 0 && o.homeNm <= t.nm
+	case "clear": // none of them can fire any more
+		last, seen := 0.0, false
+		for _, u := range e.S.sets[t.arg] {
+			if _, in := f.Seen[u]; !in {
+				continue
+			}
+			seen = true
+			gone, isGone := f.Gone[u]
+			if isGone {
+				gone += goneSec
+			}
+			shot, hasShot := f.Fired[u]
+			switch {
+			case hasShot:
+				last = max(last, shot)
+			case isGone:
+				last = max(last, gone)
+			case e.hasFired(u): // turned for home without our seeing a missile
+				last = f.Now - t.delay
+			default:
+				return 0, false
+			}
+		}
+		return last + t.delay, seen
 	case "lost":
 		for u, at := range f.Gone {
 			if !inGroup(u) || f.Now-at < mateSec {
