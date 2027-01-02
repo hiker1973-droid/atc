@@ -104,7 +104,21 @@ func buildStoryView() storyView {
 		}
 		v.Stations[key] = sv
 	}
+	for _, s := range v.Stories {
+		if s.Hidden {
+			hideUnplayed(s, v)
+		}
+	}
 	return v
+}
+
+// hideUnplayed takes out what has not been on the air yet.
+func hideUnplayed(s *story.Story, v storyView) {
+	for _, l := range s.Lines {
+		if v.Control.Story != s.ID || v.Stations[l.Station].Lines[l.ID].State != "played" {
+			l.Says, l.When, l.Part = []story.Say{}, "", "Not played yet"
+		}
+	}
 }
 
 func handleStory(w http.ResponseWriter, _ *http.Request) { writeJSON(w, buildStoryView()) }

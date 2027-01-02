@@ -2,6 +2,7 @@ package story
 
 import (
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -46,16 +47,32 @@ type Feed struct {
 	refLon, refLat float64
 	fields         []*airfield.Airfield
 	home           *airfield.Airfield
-	players        string
+	players        []string
 	settleAt       float64 // after a connect: when absent units count as gone
 	settling       bool
 	fresh          bool // no clock since the last connect
 	missions       int  // goes up when a new mission begins
 }
 
-func NewFeed(theatre, home, players string) *Feed {
+func NewFeed(theatre, home string, players []string) *Feed {
 	return &Feed{f: newFacts(), objs: map[string]*object{}, byName: map[string]*object{}, fresh: true,
 		fields: airfield.FieldsForMap(theatre), home: airfield.ByICAO(home), players: players}
+}
+
+func (d *Feed) isPlayer(group string) bool { return slices.Contains(d.players, group) }
+
+// watch changes whose jets count as players, keeping what is already known: a
+// story picked in mid-mission has no positions to wait for.
+func (d *Feed) watch(players []string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.players = players
+	d.f.Pilot = 0
+	for u, at := range d.f.Seen {
+		if at = math.Max(at, 1); d.isPlayer(d.f.Group[u]) && (d.f.Pilot == 0 || at < d.f.Pilot) {
+			d.f.Pilot = at
+		}
+	}
 }
 
 // Connected is a new Tacview connection: every live object is sent again.
@@ -69,6 +86,7 @@ const (
 	settleSec = 20.0  // the whole mission has been resent by then
 	flyAGLFt  = 150.0 // above the field: flying
 	landAGLFt = 50.0
+	deckFt    = 120.0
 	fieldNm   = 3.0
 	farNm     = 60.0
 )
@@ -181,7 +199,7 @@ func (d *Feed) arrived(o *object) {
 		delete(d.f.FarOut, o.name)
 	}
 	d.f.Group[o.name] = o.group
-	if o.group == d.players && d.f.Pilot == 0 {
+	if d.isPlayer(o.group) && d.f.Pilot == 0 {
 		d.f.Pilot = math.Max(d.f.Now, 1)
 	}
 }
@@ -226,11 +244,14 @@ func (d *Feed) moved(o *object) {
 		}
 	}
 	_, up := d.f.Up[o.name]
-	flying := !atField || o.altFt > elev+flyAGLFt
+	flying := o.altFt > elev+flyAGLFt
+	if !atField { // a carrier deck is 65-75 ft up; anything higher is in the air
+		flying = o.altFt > deckFt
+	}
 	if flying && !up {
 		d.f.Up[o.name] = d.f.Now
 	}
-	if o.group != d.players || d.home == nil {
+	if !d.isPlayer(o.group) || d.home == nil {
 		return
 	}
 	if distNm(pt, d.home.Center) >= farNm {

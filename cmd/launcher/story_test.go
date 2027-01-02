@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -51,5 +52,31 @@ func TestStoryStartStopPlay(t *testing.T) {
 	}
 	if c := do(handleStoryStart, "story=nope"); c != 404 {
 		t.Fatalf("unknown story: %d", c)
+	}
+}
+
+// White Night shows a line only once it has been on the air.
+func TestHiddenStoryShowsPlayedLinesOnly(t *testing.T) {
+	old := rootDir
+	rootDir = t.TempDir()
+	defer func() { rootDir = old }()
+	b, err := os.ReadFile("../../stories/kola_wn01_cold_open.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.Mkdir(filepath.Join(rootDir, "stories"), 0755)
+	os.WriteFile(filepath.Join(rootDir, "stories", "kola_wn01_cold_open.txt"), b, 0644)
+	w := httptest.NewRecorder()
+	handleStory(w, httptest.NewRequest("GET", "/api/story", nil))
+	if s := w.Body.String(); strings.Contains(s, "amming") || strings.Contains(s, "Jammer") || strings.Contains(s, `"says":null`) {
+		t.Errorf("before the start: %s", s)
+	}
+	os.WriteFile(filepath.Join(rootDir, "radio_story.json"), []byte(`{"story":"kola_wn01_cold_open","run":true,"session":5}`), 0644)
+	os.WriteFile(filepath.Join(rootDir, "radio_story_command.json"),
+		[]byte(`{"station":"command","saved":{"story":"kola_wn01_cold_open","session":5,"lines":{"1":{"state":"played","at":9},"8":{"state":"due"}}}}`), 0644)
+	w = httptest.NewRecorder()
+	handleStory(w, httptest.NewRequest("GET", "/api/story", nil))
+	if s := w.Body.String(); !strings.Contains(s, "Thirteen Backfires") || strings.Contains(s, "amming") {
+		t.Errorf("after line 1: %s", s)
 	}
 }

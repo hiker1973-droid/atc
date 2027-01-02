@@ -43,12 +43,13 @@ func NewEngine(s *Story, station string) *Engine {
 }
 
 // Follow takes over old's feed, so a story picked mid-mission knows at once
-// what is in it. False when that feed watches other players or another home.
+// what is in it, other player groups included. False when it is another home's.
 func (e *Engine) Follow(old *Engine) bool {
-	if e.S.Theatre != old.S.Theatre || e.S.Home != old.S.Home || e.S.Players != old.S.Players {
+	if e.S.Theatre != old.S.Theatre || e.S.Home != old.S.Home {
 		return false
 	}
 	e.Feed, e.V.Missions = old.Feed, old.V.Missions
+	e.Feed.watch(e.S.Players)
 	return true
 }
 
@@ -191,12 +192,19 @@ func (e *Engine) unfit(l *Line) string {
 	if l.unlessSet != "" && e.deadIn(l.unlessSet) >= l.unlessMin {
 		return "no longer true"
 	}
+	if l.before != "" {
+		for u := range e.Feed.f.Seen {
+			if e.Feed.f.Group[u] == l.before {
+				return "overtaken by events"
+			}
+		}
+	}
 	if l.up != "" && !e.airborne(l.up) {
 		return l.up + " is not airborne"
 	}
 	if l.trig.kind == "pilot" { // started with a player already flying: the ramp talk is over
 		for u, at := range e.Feed.f.Up {
-			if e.Feed.f.Group[u] == e.S.Players && at <= e.V.Started {
+			if e.Feed.isPlayer(e.Feed.f.Group[u]) && at <= e.V.Started {
 				return "already airborne"
 			}
 		}
@@ -255,7 +263,7 @@ func SpokenPlayer(name string) string {
 func (e *Engine) playersIn() []string {
 	var out []string
 	for n, o := range e.Feed.byName {
-		if o.group == e.S.Players {
+		if e.Feed.isPlayer(o.group) {
 			out = append(out, n)
 		}
 	}
@@ -288,7 +296,7 @@ func (e *Engine) dueAt(l *Line) (float64, bool) {
 	}
 	inGroup := func(unit string) bool {
 		if t.arg == "players" {
-			return f.Group[unit] == e.S.Players
+			return e.Feed.isPlayer(f.Group[unit])
 		}
 		return strings.HasPrefix(f.Group[unit]+" ", t.arg+" ") || f.Group[unit] == t.arg
 	}
@@ -304,6 +312,8 @@ func (e *Engine) dueAt(l *Line) (float64, bool) {
 	switch t.kind {
 	case "pilot":
 		return max(f.Pilot, e.V.Started) + t.delay, f.Pilot > 0
+	case "clock": // the mission's own clock, whenever the story was started
+		return f.Pilot + t.delay, f.Pilot > 0
 	case "airborne":
 		return first(f.Up)
 	case "appears":

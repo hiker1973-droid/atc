@@ -37,6 +37,7 @@ type Line struct {
 	unlessSet string
 	unlessMin int
 	needs     string
+	before    string // dropped once this group is in the mission
 	up        string // held until this unit is airborne, dropped if it is lost
 }
 
@@ -50,16 +51,19 @@ type trigger struct {
 
 // Story is one parsed file.
 type Story struct {
-	ID      string `json:"id"` // file name without .txt
-	Title   string `json:"title"`
-	Theatre string `json:"theatre"`
-	Mission string `json:"mission"` // part of the .miz name
-	Command string `json:"command"`
-	Tower   string `json:"tower"`
-	Home    string `json:"home"` // ICAO whose tower speaks
-	Players string `json:"-"`
-	Not     string `json:"-"` // a mission name that is not this one
-	Proof   string `json:"-"` // a unit the right mission has
+	ID      string   `json:"id"` // file name without .txt
+	Title   string   `json:"title"`
+	Theatre string   `json:"theatre"`
+	Mission string   `json:"mission"` // part of the .miz name
+	Command string   `json:"command"`
+	Tower   string   `json:"tower"`
+	Home    string   `json:"home"` // ICAO whose tower speaks
+	Players []string `json:"-"`    // the player groups
+	// Hidden: the launcher shows a line only once it has played, so pilots do not
+	// read the mission in advance.
+	Hidden bool   `json:"hidden"`
+	Not    string `json:"-"` // a mission name that is not this one
+	Proof  string `json:"-"` // a unit the right mission has
 	// Replaces is the id of an older story this one takes the place of; Dir
 	// leaves that one out.
 	Replaces string            `json:"-"`
@@ -167,7 +171,13 @@ func Parse(text string) (*Story, error) {
 		case "mission":
 			s.Mission = val
 		case "players":
-			s.Players = val
+			for _, n := range strings.Split(val, ",") {
+				if n = strings.TrimSpace(n); n != "" {
+					s.Players = append(s.Players, n)
+				}
+			}
+		case "hidden":
+			s.Hidden = strings.EqualFold(val, "yes")
 		case "home":
 			s.Home = strings.ToUpper(val)
 		case "command":
@@ -195,7 +205,7 @@ func Parse(text string) (*Story, error) {
 
 // check catches a story that would load and then stay silent.
 func (s *Story) check(ids map[string]bool) error {
-	if s.Title == "" || s.Theatre == "" || s.Mission == "" || s.Players == "" || s.Command == "" || len(s.Lines) == 0 {
+	if s.Title == "" || s.Theatre == "" || s.Mission == "" || len(s.Players) == 0 || s.Command == "" || len(s.Lines) == 0 {
 		return fmt.Errorf("title, theatre, mission, players, command and at least one line are needed")
 	}
 	for _, l := range s.Lines {
@@ -253,6 +263,10 @@ func (l *Line) option(o string) error {
 		l.needs = f[1]
 		return nil
 	}
+	if len(f) > 1 && f[0] == "before" {
+		l.before = strings.Join(f[1:], " ")
+		return nil
+	}
 	if len(f) > 1 && f[0] == "up" {
 		l.up = strings.Join(f[1:], " ")
 		return nil
@@ -289,7 +303,7 @@ func parseTrigger(w string) (t trigger, err error) {
 		}
 		return v
 	}
-	n := map[string]int{"pilot": 0, "landed": 0, "spare": 0, "after": 1, "near": 2, "dead": 2, "return": 3}
+	n := map[string]int{"pilot": 0, "clock": 0, "landed": 0, "spare": 0, "after": 1, "near": 2, "dead": 2, "return": 3}
 	want, known := n[t.kind]
 	switch {
 	case t.kind == "airborne" || t.kind == "appears" || t.kind == "lost":

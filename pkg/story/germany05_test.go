@@ -24,7 +24,7 @@ func TestOnlyCurrentStoriesListed(t *testing.T) {
 	for _, s := range all {
 		ids = append(ids, s.ID)
 	}
-	if got := strings.Join(ids, " "); len(errs) > 0 || got != "germany05_01_iron_hand_v14 kola05_01_iron_hand" {
+	if got := strings.Join(ids, " "); len(errs) > 0 || got != "germany05_01_iron_hand_v14 kola05_01_iron_hand kola_wn01_cold_open" {
 		t.Fatalf("listed %q, errors %v", got, errs)
 	}
 }

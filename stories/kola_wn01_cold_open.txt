@@ -1,0 +1,73 @@
+# Radio story for White Night, mission 1, Cold Open (v0.55 and later). Edit the
+# words freely; the "when" part of each == line decides what sets it off. The
+# options are explained at the top of old/germany_01_iron_hand.txt, and:
+#   clock +26:00     so long after the first pilot sat down, as the mission counts
+#   before <group>   dropped once that group is in the mission
+# hidden: the launcher shows a line only after it has played. Say only what the
+# briefing says, or what has already happened: the mission has its surprises.
+title: White Night 1, Cold Open
+theatre: kola
+mission: WN01_COLD_OPEN
+# must be in the mission, or the story stays silent
+proof: Midas 1-1
+players: Raider 1, Raider 2, Raider 3, Venom 1, Venom 2
+hidden: yes
+home: ENBO
+command: Keystone
+tower: Bodo Tower
+set eastjam: Jammer 1-1
+set raidjam: Jammer 2-1
+set bombers: Backfire 1-1, Backfire 1-2, Backfire 1-3, Backfire 2-1, Backfire 2-2, Backfire 2-3, Backfire 2-4
+set bombers: Backfire 3-1, Backfire 3-2, Backfire 3-3, Backfire 4-1, Backfire 4-2, Backfire 4-3
+voice Norse 1-1: charlie
+voice Norse 2-1: hank
+
+== 1 | Getting ready | command | pilot +1:30 | before Backfire 1
+Keystone: All stations, Keystone. Condition one at Bodo and aboard Mother. Thirteen Backfires left Olenya before first light, destination unknown. Raider, Venom, launch when ready.
+
+== 2 | Getting ready | tower | pilot +4:00 | before Backfire 1
+Bodo Tower: All stations, Bodo Tower. Airfield is at condition one. Air defenses are manned and ready.
+
+== 3 | Getting ready | command | airborne NORSE 1 +3:00 | late 5:00 | before Backfire 1
+Norse 1-1: Keystone, Norse one one, two F-16s airborne from Bodo, outbound to the south.
+Keystone: Norse one one, Keystone, copy. Watch the back door for us.
+
+== 4 | Getting ready | command | airborne NORSE 2 +3:00 | late 5:00 | before Backfire 1
+Norse 2-1: Keystone, Norse two one, Hercules airborne from Bodo, moving people south.
+Keystone: Norse two one, Keystone, copy. Good idea. Stay low and keep going.
+
+== 5 | On station | command | airborne players +2:00 | late 5:00 | before Backfire 1
+Keystone: Raider and Venom, Keystone. Hold your CAP at angels two five. When they come, commit on the bombers. Leave the escort for last.
+
+== 6 | The raid | command | clock +26:00 | late 2:30 | before Backfire 1
+Keystone: All stations, Keystone. Indications of a large raid forming over Finnmark. Expect a push within minutes. All flights expedite to CAP.
+
+== 7 | The raid | command | appears Backfire 1 +0:12 | late 1:30
+Keystone: Raider and Venom, Keystone. This is the raid. Bombers are the target. Kill them before they release. Darkstar has your picture on two six four decimal zero.
+
+== 8 | The raid | command | appears Jammer 1 +2:35 | late 2:00 | unless eastjam 1
+Keystone: Raider and Venom, Keystone. Heavy jamming in the east. Eastern radars are down, picture degraded. Expect pop-up threats. Stay frosty.
+
+== 9 | The fight | command | dead eastjam 1 | needs 8
+Keystone: All stations, Keystone. The jammer in the east is down. Eastern radars are coming back.
+
+== 10 | The fight | command | dead raidjam 1
+Keystone: All stations, Keystone. The jammer flying with the raid is down. Good kill.
+
+== 11 | The fight | command | dead bombers 1 | late 1:30
+Keystone: All stations, Keystone. First bomber is down. Keep hitting them.
+
+== 12 | The fight | command | dead bombers 6 | late 2:00
+Keystone: All stations, Keystone. Six bombers down. Keep your eyes open and watch your fuel.
+
+== 13 | The fight | command | dead bombers 13 | late 5:00
+Keystone: All stations, Keystone. That was the last of the bombers. Check your fuel and bring everyone home.
+
+== 14 | Coming home | tower | landed +1:00
+Bodo Tower: {raider}, Bodo Tower, welcome home. Crew chief has the coffee on.
+
+== S1 | Quiet stretches | command | spare +6:00 | before Backfire 1
+Keystone: All stations, Keystone. Nothing new on the Backfires. Stay ready.
+
+== S2 | Quiet stretches | command | spare +6:00 | needs S1 | before Backfire 1
+Keystone: All stations, Keystone. Eastern radars are still quiet. Keep your eyes on the northeast.
