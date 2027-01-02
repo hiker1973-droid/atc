@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -386,6 +387,7 @@ func voiceNetLoop(ctx context.Context, srsAddr string, freqMHz float64, channelN
 			}
 		}()
 
+		var lastCaller sync.Map // tanker nets: radio -> tankerCaller
 		transmissions := make(map[string]*transmission)
 		udpBuf := make([]byte, 4096)
 		flushTicker := time.NewTicker(500 * time.Millisecond)
@@ -446,6 +448,17 @@ func voiceNetLoop(ctx context.Context, srsAddr string, freqMHz float64, channelN
 							log.Info().Str("text", text).Str("channel", channelName).Msg("Command heard")
 							pilots.add(origin)
 							cs, resp := handle(text)
+							if tankerNetName(channelName) {
+								// "Ready pre-contact." with two jets on the tanker: the
+								// radio says which one (Texaco 3-1, 2027-01-01).
+								if cs != "" && resp != "" && resp != netHandled {
+									lastCaller.Store(origin, tankerCaller{cs, time.Now()})
+								} else if v, ok := lastCaller.Load(origin); ok && cs == "" && resp == "" {
+									if p := v.(tankerCaller); time.Since(p.at) < tankerFlightAge && !namesTanker(text) {
+										cs, resp = handle(p.cs + ", " + text)
+									}
+								}
+							}
 							if resp == netHandled {
 								return
 							}

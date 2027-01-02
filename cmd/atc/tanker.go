@@ -657,9 +657,24 @@ func (n *tankerNet) boomResponse(lower, cs string, f *tankerFlight, boom, preCon
 	return "", false
 }
 
+// spokenModexRe: Whisper sometimes spells the number out, "Raider three zero
+// three" (Texaco 3-1, 2027-01-01), which was no callsign and got no answer.
+var spokenModexRe = regexp.MustCompile(`(?i)\b(?:raider|venom|knight)(?:[\s-]+(?:zero|one|two|three|four|five|six|seven|eight|niner|nine)){3}\b`)
+
+var digitWords = map[string]string{"zero": "0", "one": "1", "two": "2", "three": "3", "four": "4", "five": "5",
+	"six": "6", "seven": "7", "eight": "8", "nine": "9", "niner": "9"}
+
 // tankerCallsign is the pilot's callsign in a call to the tanker, without
 // the address: "Texaco 1-1, Raider 302, one Hornet, 15 miles" -> "Raider 302".
 func tankerCallsign(text string) string {
+	text = spokenModexRe.ReplaceAllStringFunc(text, func(m string) string {
+		w := strings.FieldsFunc(m, func(r rune) bool { return r == ' ' || r == '-' })
+		out := w[0] + " "
+		for _, n := range w[1:] {
+			out += digitWords[strings.ToLower(n)]
+		}
+		return out
+	})
 	// "Texaco 3-1, one flight of F-18, Raider 302, ..." took "one" as the
 	// callsign (Day 2026-10-19 19:35): drop the flight description first.
 	text = tankerFlightDescRe.ReplaceAllString(text, "$1$2")
@@ -762,3 +777,17 @@ func startTanker(ctx context.Context, apiKey string, store *tacviewPositions, cf
 	log.Info().Float64("freq", cfg.FreqMHz).Str("name", cfg.Name).Str("tacview", cfg.Tacview).
 		Bool("store", store != nil).Msg("Tanker net starting")
 }
+
+// tankerCaller is who last called on a tanker net from one radio.
+type tankerCaller struct {
+	cs string
+	at time.Time
+}
+
+func namesTanker(text string) bool {
+	l := strings.ToLower(text)
+	return strings.Contains(l, "texaco") || strings.Contains(l, "shell") || strings.Contains(l, "tanker")
+}
+
+// tankerNetName: the channel is a tanker's, not Command or a JTAC.
+func tankerNetName(channel string) bool { return namesTanker(channel) }

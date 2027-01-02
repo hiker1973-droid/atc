@@ -16,7 +16,7 @@ import (
 
 // downCallRe: a callsign, then down / ejecting / bailing out. The callsign
 // must sit right before the word, so "Raider 301, 302 is down" names 302.
-var downCallRe = regexp.MustCompile(`(?i)(?:\b(raider|venom)s?[\s,-]*)?\b(\d(?:[\s-]?\d){2}|\d-\d)[\s,.]*(?:is\s+|has\s+)?(?:down|ejecting|ejected|eject(?:\s+eject)*|bailing\s+out|bailed\s+out|punching\s+out|punched\s+out)\b(.*)$`)
+var downCallRe = regexp.MustCompile(`(?i)(?:\b(raider|venom)s?[\s,-]*)?\b(\d(?:[\s-]?\d){2}|\d-\d)[\s,.]*(?:is\s+|has\s+)?(?:going\s+down|down|ejecting|ejected|eject(?:\s+eject)*|bailing\s+out|bailed\s+out|punching\s+out|punched\s+out)\b(.*)$`)
 
 // downNotRe: "302 down to angels 5", "302 down low": a descent, not a loss.
 var downNotRe = regexp.MustCompile(`(?i)^\s*(?:to|at|through|low|and\s+(?:left|right)|angels|\d)`)

@@ -42,6 +42,7 @@ type AICall struct {
 	Spoken   string // "Hawg two one"
 	Size     int    // jets in the flight
 	Type     string // "A-10", or "" when unknown
+	LinedUp  bool   // AIReady: already on the runway, waiting
 	Wake     string // AIReady: wake turbulence caution, "" for none
 	Follow   bool   // AIReady: other traffic is on the runway or ahead
 	Clear    bool   // AIAirborne: nobody of the flight is still to take off
@@ -273,11 +274,12 @@ func (c *ATCController) PollAICalls(now time.Time) []AICall {
 		along, off, _ := runwayFrame(dep, far, pt)
 		onRunway := off <= runwayHalfWidthNm && along >= -runwayEndNm
 		switch {
-		case onRunway:
-		case haversineNm(pt, dep) <= aiHoldNm:
+		case onRunway && (along >= lineupNm || f.said[AIReady]):
+		case onRunway, haversineNm(pt, dep) <= aiHoldNm:
 			f.said[AITaxi] = true // too late to ask
 			if !blocked && !c.aiMustWait(name, lead, dep, elev, now) {
 				f.cleared = now
+				call.LinedUp = onRunway
 				call.Follow = c.trafficAheadOfAI(name, lead, dep, far, elev, now)
 				call.Wake = c.wakeFor(lead.Callsign)
 				say(AIReady)
@@ -363,7 +365,9 @@ func (c *ATCController) playerNeedsRunway() bool {
 }
 
 // aiMustWait: no clearance for this AI flight yet. Either a player is held at
-// the runway and this flight is not one he was told to wait for, or a flight
+// the runway and this flight is not one he was told to wait for, or another AI
+// flight is in front of it (2027-01-01: three times the second in line was
+// cleared and the first took off), or a flight
 // already cleared still has a jet that has not started its roll (Bodo
 // 2027-01-01: three flights held a clearance at once, one of them over Raider
 // 302 holding as number three). Caller holds c.mu and allPositionsMu.
@@ -390,7 +394,16 @@ func (c *ATCController) aiMustWait(flight string, lead *TacviewContact, dep orb.
 			continue
 		}
 		f := c.aiFlights[other]
-		if f == nil || f.cleared.IsZero() || now.Sub(f.cleared) > lineIdle {
+		if f == nil || !strings.HasPrefix(ct.ObjType, "Air") || strings.Contains(ct.ObjType, "Rotorcraft") {
+			continue
+		}
+		if f.cleared.IsZero() && !f.flown {
+			if d, ok := waiting(ct); ok && d < leadDist-lineMarginNm && !c.onActiveRunway(lead, dep) {
+				return true
+			}
+			continue
+		}
+		if f.cleared.IsZero() || now.Sub(f.cleared) > lineIdle {
 			continue
 		}
 		if _, ok := waiting(ct); ok {
@@ -405,6 +418,16 @@ func (c *ATCController) aiMustWait(flight string, lead *TacviewContact, dep orb.
 		}
 	}
 	return false
+}
+
+// onActiveRunway: on the runway, so first whatever the distances say.
+func (c *ATCController) onActiveRunway(ct *TacviewContact, dep orb.Point) bool {
+	_, far, ok := c.activeRunwayEnds(c.airfieldState)
+	if !ok {
+		return false
+	}
+	along, off, _ := runwayFrame(dep, far, orb.Point{ct.Lon, ct.Lat})
+	return off <= runwayHalfWidthNm && along >= -runwayEndNm
 }
 
 // trafficAheadOfAI: a jet of another flight is on the runway or nearer the

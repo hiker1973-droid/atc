@@ -179,7 +179,7 @@ func (c *ATCController) departureLineAhead(callsign string, s *state.AirfieldSta
 		if !on && dist > lineRadiusNm {
 			continue
 		}
-		if c.isFlightWingman(key, pt) {
+		if c.isFlightWingman(key, pt) && !otherNumberedFlight(key, callsign) {
 			continue
 		}
 		moved := ct.MovedAt
@@ -207,6 +207,20 @@ func (c *ATCController) departureLineAhead(callsign string, s *state.AirfieldSta
 	}
 	sort.Slice(ahead, func(i, j int) bool { return ahead[i].distNm < ahead[j].distNm })
 	return ahead
+}
+
+// otherNumberedFlight: key is a jet of a numbered flight ("DODGE 2-4") that is
+// not callsign's own. A lead who calls "flight of two" without naming the
+// wingman has every jet near it taken for that wingman, and Dodge and Hawg at
+// the hold in front of Raider 302 did not count (replay of Bodo 2027-01-01).
+func otherNumberedFlight(key, callsign string) bool {
+	m := lineCallsignRe.FindStringSubmatch(strings.TrimSpace(key))
+	if m == nil || m[2] == "" {
+		return false
+	}
+	_, theirs := spokenLineCallsign(key)
+	_, own := spokenLineCallsign(callsign)
+	return theirs != own
 }
 
 // holdForDepartureLine holds callsign short behind the traffic ahead of it and

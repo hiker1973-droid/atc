@@ -1261,6 +1261,46 @@ func (s *AirfieldState) EnqueueDeparture(ac *AircraftState) {
 	s.DepartureQueue = append(s.DepartureQueue, ac)
 	ac.Phase = PhaseDeparting
 	ac.Runway = s.ActiveRunway
+	if ac.HoldingShort {
+		s.frontOfTaxiers(ac)
+	}
+}
+
+// MarkHoldingShort flags ac as at the runway. The queue fills in the order jets
+// asked for taxi; from here on the order is who reached the runway first
+// (Ramstein 2027-01-01: Raider 303 was cleared over 302, who had been holding
+// short longer, because 303 had asked for taxi first).
+func (s *AirfieldState) MarkHoldingShort(ac *AircraftState) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if ac.HoldingShort {
+		return // keeps its place
+	}
+	ac.HoldingShort = true
+	s.frontOfTaxiers(ac)
+}
+
+// frontOfTaxiers moves ac behind the jets already holding short and ahead of
+// those still taxiing. Caller holds s.mu.
+func (s *AirfieldState) frontOfTaxiers(ac *AircraftState) {
+	at := -1
+	for i, q := range s.DepartureQueue {
+		if q == ac {
+			at = i
+			break
+		}
+	}
+	if at < 0 {
+		return
+	}
+	rest := append(append([]*AircraftState{}, s.DepartureQueue[:at]...), s.DepartureQueue[at+1:]...)
+	to := 0
+	for i, q := range rest {
+		if q.HoldingShort {
+			to = i + 1
+		}
+	}
+	s.DepartureQueue = append(append(append([]*AircraftState{}, rest[:to]...), ac), rest[to:]...)
 }
 
 // NextToLand returns the aircraft next in the landing sequence, or nil if empty.

@@ -265,6 +265,9 @@ func SpokenWake(typ string) string {
 	return "caution wake turbulence, heavy " + typ + " ahead"
 }
 
+// TowerCallsign is the name this tower speaks under.
+func (c *ATCComposer) TowerCallsign() string { return c.towerCallsign }
+
 // InsertCaution puts a caution early in a transmission to callsign, so that the
 // clearance stays the last thing heard.
 func (c *ATCComposer) InsertCaution(callsign, text, caution string) string {

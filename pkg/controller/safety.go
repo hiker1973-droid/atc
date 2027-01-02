@@ -157,6 +157,11 @@ var leadingNumberRe = regexp.MustCompile(`^\s*(\d{2,4})\b`)
 func (c *ATCController) resolveNoCallsign(ctx context.Context, req *ATCRequest) bool {
 	name := flightOnlyName(req.Raw)
 	if name == "" {
+		if cs := c.flightByNumber(req); cs != "" {
+			log.Info().Str("callsign", cs).Str("text", req.Raw).Msg("flight call with numbers only - answered as its lead")
+			req.Callsign = cs
+			return false
+		}
 		who := ""
 		if seen, ok := c.originCallsigns[req.Origin]; ok && req.Origin != "" && time.Since(seen.at) < originMemory {
 			who = seen.callsign
@@ -188,6 +193,39 @@ func (c *ATCController) resolveNoCallsign(ctx context.Context, req *ATCRequest) 
 		Detail: "flight name with no number - asked for the full callsign", Text: req.Raw})
 	c.transmit(ctx, c.composer.SayAgainFullCallsign(flight))
 	return true
+}
+
+var flightOfRe = regexp.MustCompile(`(?i)\bflight of\b`)
+var modexRe = regexp.MustCompile(`\b\d{3}\b`)
+
+// flightByNumber: "Bodo Tower, flight of two F-18s, 302 and 303, holding short"
+// (Bodo 2027-01-01) is the jet that radio belongs to when its number is in the
+// call, else the one player flying under the first number. "" when neither.
+// Caller holds mu.
+func (c *ATCController) flightByNumber(req *ATCRequest) string {
+	nums := modexRe.FindAllString(req.Raw, -1)
+	if len(nums) == 0 || !flightOfRe.MatchString(req.Raw) {
+		return ""
+	}
+	if seen, ok := c.originCallsigns[req.Origin]; ok && req.Origin != "" && time.Since(seen.at) < originMemory {
+		for _, n := range nums {
+			if strings.HasSuffix(compactCallsign(seen.callsign), n) {
+				return seen.callsign
+			}
+		}
+	}
+	c.allPositionsMu.RLock()
+	defer c.allPositionsMu.RUnlock()
+	found := ""
+	for p := range c.players {
+		if ct := c.allPositions[p]; ct != nil && !ct.Gone && strings.HasSuffix(compactCallsign(p), nums[0]) {
+			if found != "" {
+				return ""
+			}
+			found = p
+		}
+	}
+	return found
 }
 
 // reconcileOrigin makes one SRS radio one aircraft. When the radio that sent

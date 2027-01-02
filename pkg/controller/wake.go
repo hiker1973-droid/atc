@@ -55,6 +55,9 @@ func (c *ATCController) noteWake(ct *TacviewContact) {
 // wakeFor is the caution for callsign, "" when there is none. Caller holds
 // allPositionsMu for reading.
 func (c *ATCController) wakeFor(callsign string) string {
+	if typ, ok := c.heavyRolling(callsign); ok {
+		return composer.SpokenWake(typ)
+	}
 	if c.wake.at.IsZero() || time.Since(c.wake.at) > wakeLasts || compactCallsign(c.wake.callsign) == compactCallsign(callsign) {
 		return ""
 	}
@@ -66,4 +69,25 @@ func (c *ATCController) withWake(callsign, clearance string) string {
 	c.allPositionsMu.RLock()
 	defer c.allPositionsMu.RUnlock()
 	return c.composer.InsertCaution(callsign, clearance, c.wakeFor(callsign))
+}
+
+// heavyRolling: a heavy is on its takeoff roll. The jet cleared behind it got no
+// caution, as it was not in the air yet (Ramstein 2027-01-01, Venom behind
+// Shell). Caller holds allPositionsMu for reading.
+func (c *ATCController) heavyRolling(callsign string) (string, bool) {
+	dep, far, ok := c.activeRunwayEnds(c.airfieldState)
+	if !ok {
+		return "", false
+	}
+	for key, ct := range c.allPositions {
+		typ, heavy := heavyType(ct.UnitName)
+		if !heavy || ct.Gone || compactCallsign(key) == compactCallsign(callsign) || time.Since(ct.MovedAt) > time.Minute ||
+			ct.AltFt-float64(c.airfieldState.Airfield.ElevationFt) > onGroundAGLFt {
+			continue
+		}
+		if along, off, length := runwayFrame(dep, far, orb.Point{ct.Lon, ct.Lat}); off <= runwayHalfWidthNm && along > lineupNm && along <= length+runwayEndNm {
+			return typ, true
+		}
+	}
+	return "", false
 }

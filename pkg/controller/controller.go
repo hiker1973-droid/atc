@@ -288,6 +288,7 @@ type ATCController struct {
 	aiAngels                     int
 	wake                         wakeMark // last heavy low by the field (wake.go); guarded by allPositionsMu
 	aiRoutes                     map[string]AIRoute // first legs in the loaded mission, by unit name; players by playerRoute. Guarded by allPositionsMu
+	releases                     map[string]sentText // last heading and angels given; guarded by mu
 	playerRoute                  map[string]string // player -> key in aiRoutes; guarded by allPositionsMu
 
 	trafficAlertAt  map[string]time.Time
@@ -717,12 +718,7 @@ func (c *ATCController) HandleRequest(ctx context.Context, req *ATCRequest) {
 			extra = c.departedWithoutClearance(jet)
 			c.watchDeparture(req.Callsign)
 			s.Remove(req.Callsign)
-			response = c.composer.DepartureReleaseTurn(
-				req.Callsign,
-				s.Airfield.DepartureDistNm,
-				c.playerDepartureHeading(req.Callsign),
-				s.ActiveRunway,
-			)
+			response = c.departureRelease(req.Callsign, s)
 			break
 		}
 		if ac.LandingClearedAt.IsZero() {
@@ -785,19 +781,20 @@ func (c *ATCController) HandleRequest(ctx context.Context, req *ATCRequest) {
 
 	case RequestClearTraffic:
 		// Pilot called clear of traffic (CTAF departure) — issue departure release and remove from tracking.
-		if jet.cleared && c.departingOnGround(req) {
-			log.Info().Str("callsign", req.Callsign).Str("text", req.Raw).Msg("departing call from the ground - heading waits for the airborne call")
-			return
+		if onGround, rolling := c.departingOnGround(req); onGround && (jet.cleared || jet.queued) {
+			log.Info().Str("callsign", req.Callsign).Str("text", req.Raw).Bool("cleared", jet.cleared).Bool("rolling", rolling).
+				Msg("departing call from the ground - heading waits for the airborne call")
+			if jet.cleared || rolling {
+				return
+			}
+			// Never cleared, so this is his request.
+			response = c.handleTakeoffRequest(ctx, req.Callsign, ac, s)
+			break
 		}
 		extra = c.departedWithoutClearance(jet)
 		c.watchDeparture(req.Callsign)
 		s.Remove(req.Callsign)
-		response = c.composer.DepartureReleaseTurn(
-			req.Callsign,
-			s.Airfield.DepartureDistNm,
-			c.playerDepartureHeading(req.Callsign),
-			s.ActiveRunway,
-		)
+		response = c.departureRelease(req.Callsign, s)
 
 	case RequestGoAround:
 		response = c.composer.GoAround(req.Callsign, s.ActiveRunway)
@@ -890,6 +887,10 @@ func (c *ATCController) HandleRequest(ctx context.Context, req *ATCRequest) {
 		response = c.composer.HungOrdnanceAck(req.Callsign, s.ActiveRunway, s.WindFromMag, s.WindKts, s.AltimeterInHg)
 
 	default:
+		if c.isBareAck(req) {
+			log.Info().Str("callsign", req.Callsign).Str("text", req.Raw).Msg("callsign only, just after the tower spoke to it - taken as a readback")
+			return
+		}
 		c.recordIntentMiss(req.Callsign, req.Raw)
 		c.report(CommsEvent{Kind: EventNotUnderstood, Callsign: req.Callsign,
 			Detail: "call not understood - asked to say again", Text: req.Raw})
@@ -941,7 +942,7 @@ func (c *ATCController) handleTakeoffRequest(
 	// A held jet is released by checkConflicts, which only releases aircraft
 	// flagged HoldingShort. Without the flag a departure held for traffic or
 	// spacing waited for a second call that nothing asked the pilot to make.
-	ac.HoldingShort = true
+	s.MarkHoldingShort(ac)
 
 	// Already cleared (the LUAW auto-release, or an earlier call): say the
 	// clearance again. The spacing gate below counts from this jet's own
@@ -1038,7 +1039,7 @@ func (c *ATCController) handleHoldingShortRequest(
 	// Flag for checkConflicts' departure release on every path below, as in
 	// handleTakeoffRequest: held for traffic or spacing, the jet is cleared
 	// once that passes.
-	ac.HoldingShort = true
+	s.MarkHoldingShort(ac)
 
 	inbounds := s.InboundsWithinNm(HoldShortRadiusNm)
 

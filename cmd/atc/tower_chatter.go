@@ -213,6 +213,9 @@ func aiCallLines(c controller.AICall, tower string, wx aiWeather) (first, answer
 			fmt.Sprintf("%s, %s, taxi to runway %s, altimeter %s, hold short, advise ready.", c.Spoken, tower, rwy, wx.altimeter)
 	case controller.AIReady:
 		first = fmt.Sprintf("%s, %s, holding short runway %s.", tower, c.Spoken, rwy)
+		if c.LinedUp {
+			first = fmt.Sprintf("%s, %s, lined up runway %s, ready for departure.", tower, c.Spoken, rwy)
+		}
 		follow := ""
 		if c.Follow {
 			follow = "follow the departing traffic, "
@@ -360,16 +363,21 @@ func runTowerChatter(ctx context.Context, apiKey, tower string, freqMHz float64,
 		cancel()
 		if err != nil {
 			log.Warn().Err(err).Msg("AI pilot TTS failed")
+			pending = append(pending, *call)
 			continue
 		}
-		// Rendering takes a moment: look again before queueing.
+		// Rendering takes a moment: look again before queueing. A net that got
+		// busy meanwhile only delays the call; it used to be lost (Hawg 3-2's
+		// "clear active", Bodo 2027-01-01). One that is stale goes at the next pick.
 		if len(txChan) > 0 || !towerChatter.allowed(installDir(), time.Now()) || !aiCallFresh(*call, time.Now(), ctrl) {
+			pending = append(pending, *call)
 			continue
 		}
 		done := make(chan struct{})
 		select {
 		case txChan <- towerTX{ai: &x, aiDone: done}:
 		default:
+			pending = append(pending, *call)
 			continue
 		}
 		select {
